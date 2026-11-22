@@ -1,5 +1,7 @@
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { forbidden, notFound, badRequest } from '../errors.ts';
 import { fileKind, type FileKind } from '../lib/http-file.ts';
 import type { ZipEntry } from '../lib/zip.ts';
@@ -12,6 +14,9 @@ export interface FileEntry {
   size: number;
   mtime: number;
 }
+
+const execFileAsync = promisify(execFile);
+const DISK_CACHE_MS = 15_000;
 
 const isInside = (root: string, target: string) => target === root || target.startsWith(root + path.sep);
 
@@ -164,7 +169,34 @@ export class FileService {
     return target;
   }
 
+  #diskCache: { at: number; value: { total: number; free: number } } | null = null;
+
+  /**
+   * Espace disque du dossier des téléchargements (mis en cache quelques secondes).
+   *
+   * `fs.statfs` multiplie les blocs par `f_bsize` (taille de transfert optimale), alors que
+   * le noyau les compte en `f_frsize`. Les deux sont égaux sur ext4 ou XFS, mais pas sur
+   * les systèmes FUSE et virtiofs (mergerfs, rclone, Docker Desktop…) : le total peut y
+   * être gonflé d'un facteur 256. `df -P`, qui s'appuie sur statvfs, donne la bonne valeur ;
+   * statfs ne sert qu'en repli.
+   */
   async disk(): Promise<{ total: number; free: number }> {
+    const now = Date.now();
+    if (this.#diskCache && now - this.#diskCache.at < DISK_CACHE_MS) return this.#diskCache.value;
+    const value = (await this.#diskFromDf().catch(() => null)) ?? (await this.#diskFromStatfs());
+    this.#diskCache = { at: now, value };
+    return value;
+  }
+
+  async #diskFromDf(): Promise<{ total: number; free: number } | null> {
+    const { stdout } = await execFileAsync('df', ['-Pk', this.root], { timeout: 5000 });
+    // Seconde ligne : système de fichiers, blocs de 1 Kio, utilisés, disponibles, capacité, montage.
+    const match = /\s(\d+)\s+(\d+)\s+(\d+)\s+\d+%\s/.exec(stdout.split('\n')[1] ?? '');
+    if (!match) return null;
+    return { total: Number(match[1]) * 1024, free: Number(match[3]) * 1024 };
+  }
+
+  async #diskFromStatfs(): Promise<{ total: number; free: number }> {
     try {
       const stat = await fs.promises.statfs(this.root);
       return { total: stat.blocks * stat.bsize, free: stat.bavail * stat.bsize };
