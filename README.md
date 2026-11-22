@@ -23,38 +23,41 @@ command with Docker.
 - **Panel**: Node.js (Fastify) API + React interface, in a single hardened image.
 - **Privacy**: free **WARP** option or **VPN**, with a kill-switch: the server's address is
   never revealed to peers, and the panel shows, live, the IP peers actually see.
-- **Interface**: in French, light and dark themes, responsive, keyboard-accessible.
+- **Interface**: in English and French (switch at any time), light and dark themes, responsive,
+  keyboard-accessible.
 
 ---
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="Dashboard: live transfer rates, activity, storage and privacy status (dark theme)" width="100%">
+  <img src="docs/screenshots/en/dashboard-dark.png" alt="Dashboard: live transfer rates, activity, storage and privacy status (dark theme)" width="100%">
   <br><sub>Dashboard: live transfer rates, activity, storage and privacy status (dark theme)</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/torrents.png" alt="Torrents: filters, search, per-user ownership and bulk actions"><br><sub>Torrents: filters, search, per-user ownership and bulk actions</sub></td>
-    <td width="50%"><img src="docs/screenshots/torrent-details.png" alt="Torrent details: stats, files, trackers and peers"><br><sub>Torrent details: stats, files, trackers and peers</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/torrents.png" alt="Torrents: filters, search, per-user ownership and bulk actions"><br><sub>Torrents: filters, search, per-user ownership and bulk actions</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/torrent-details.png" alt="Torrent details: stats, files, trackers and peers"><br><sub>Torrent details: stats, files, trackers and peers</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/player.jpg" alt="In-browser playback with subtitles"><br><sub>In-browser playback with subtitles</sub></td>
-    <td width="50%"><img src="docs/screenshots/users.png" alt="Multi-user: isolated spaces and quotas"><br><sub>Multi-user: isolated spaces and quotas</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/player.jpg" alt="In-browser playback with subtitles"><br><sub>In-browser playback with subtitles</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/users.png" alt="Multi-user: isolated spaces and quotas"><br><sub>Multi-user: isolated spaces and quotas</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/dashboard-light.png" alt="Light theme"><br><sub>Light theme</sub></td>
-    <td width="50%"><img src="docs/screenshots/login.png" alt="Login page"><br><sub>Login page</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/dashboard-light.png" alt="Light theme"><br><sub>Light theme</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/login.png" alt="Login page"><br><sub>Login page</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/mobile-dashboard.png" alt="Responsive on mobile" width="260">
+  <img src="docs/screenshots/en/mobile-dashboard.png" alt="Dashboard on mobile" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/en/mobile-torrents.png" alt="Torrent list on mobile" width="260">
   <br><sub>Responsive on mobile</sub>
 </p>
 
-<sub>Demo data: open movies from the Blender Foundation (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat) and official Ubuntu and Debian images, downloaded through the WARP option.</sub>
+<sub>Screenshots of the English interface (the French version is in [README.fr.md](README.fr.md)). Demo data: open movies from the Blender Foundation (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat) and official Ubuntu and Debian images, downloaded through the WARP option.</sub>
 
 ---
 
@@ -87,6 +90,7 @@ command with Docker.
 | **Privacy** | BitTorrent traffic through Cloudflare WARP (free) or a VPN, kill-switch, protection status visible to everyone, IP seen by peers shown to administrators |
 | **Multi-user** | Isolated spaces (each user only sees their own torrents and files), quotas, administrator / user roles |
 | **Security** | Argon2id, TOTP two-factor authentication with recovery codes, revocable sessions, CSRF protection, strict CSP, audit log (details in [SECURITY.md](SECURITY.md)) |
+| **Interface** | English and French, switchable from the sign-in page, the user menu or the account settings (API error messages follow the chosen language); light, dark or system theme; responsive |
 | **Administration** | Account management, qBittorrent settings (limits, queueing, ratio, privacy), filterable audit log, emergency command-line tool |
 
 ## Architecture
@@ -149,8 +153,7 @@ The script:
 > outside (next section). For a local trial, open `http://localhost:8080`, or forward that
 > port over SSH or VS Code.
 
-After your first login, enable two-factor authentication in **Paramètres › Sécurité**
-(Settings › Security).
+After your first login, enable two-factor authentication in **Settings › Security**.
 
 ## Going live over HTTPS
 
@@ -383,7 +386,7 @@ npm run dev                           # API on :8080, interface on http://localh
 | Command | Effect |
 |---|---|
 | `npm run dev` | API (hot reload, TypeScript run natively by Node) and interface (Vite) |
-| `npm test` | 96 tests: RFC 6238 vectors, Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API integration (authentication, 2FA, CSRF, isolation, shares) |
+| `npm test` | 102 tests: RFC 6238 vectors, Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, API integration (authentication, 2FA, CSRF, isolation, shares) |
 | `npm run typecheck` | Strict TypeScript check of the server and the interface |
 | `npm run format:check` | Formatting check (Prettier) |
 | `npm run build` | Production build (interface + server) |
@@ -404,7 +407,7 @@ nimbus/
 ├── web/src/
 │   ├── pages/         dashboard, torrents, files, shares, settings, login
 │   ├── components/    interface (ui/), torrents/, files/, rate chart, privacy
-│   └── lib/           API client, queries, formatting, theme
+│   └── lib/           API client, queries, formatting, theme, translations (i18n)
 ├── deploy/
 │   ├── nginx/         vhosts (direct access and behind Cloudflare)
 │   ├── caddy/         Caddyfile (automatic HTTPS)
@@ -418,12 +421,12 @@ nimbus/
 ## Known limitations
 
 - Users share a single qBittorrent instance: adding a torrent another user already has is
-  refused ("déjà présent", already present).
+  refused ("already present").
 - The quota is checked when adding: one last torrent can exceed it.
 - Only magnet links and `.torrent` files are accepted (no http(s) URLs, for security).
 - In-browser playback depends on the codecs your browser supports: H.264/AAC in MP4 or MKV
-  works everywhere, HEVC or DTS rarely. The "Télécharger" (Download) button is always
-  there for VLC or mpv.
+  works everywhere, HEVC or DTS rarely. The "Download" button is always there for VLC or
+  mpv.
 - With WARP, no incoming connections are possible: qBittorrent shows up as "firewalled"
   and seeds less than with a port-forwarding VPN. Check WARP's terms of use regarding
   peer-to-peer traffic on your side.

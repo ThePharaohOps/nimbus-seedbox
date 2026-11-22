@@ -24,38 +24,41 @@ Docker.
 - **Confidentialité** : option **WARP gratuite** ou **VPN**, avec coupe-circuit : l'adresse
   du serveur n'est jamais révélée aux pairs, et le panneau affiche en direct l'IP sous
   laquelle vous êtes vu.
-- **Interface** : en français, thèmes clair et sombre, responsive, accessible au clavier.
+- **Interface** : en français et en anglais (au choix, à tout moment), thèmes clair et sombre,
+  responsive, accessible au clavier.
 
 ---
 
 ## Captures d’écran
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="Tableau de bord : débits en direct, activité, stockage et état de la confidentialité (thème sombre)" width="100%">
+  <img src="docs/screenshots/fr/dashboard-dark.png" alt="Tableau de bord : débits en direct, activité, stockage et état de la confidentialité (thème sombre)" width="100%">
   <br><sub>Tableau de bord : débits en direct, activité, stockage et état de la confidentialité (thème sombre)</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/torrents.png" alt="Torrents : filtres, recherche, propriétaire de chaque torrent et actions groupées"><br><sub>Torrents : filtres, recherche, propriétaire de chaque torrent et actions groupées</sub></td>
-    <td width="50%"><img src="docs/screenshots/torrent-details.png" alt="Détails d’un torrent : statistiques, fichiers, trackers et pairs"><br><sub>Détails d’un torrent : statistiques, fichiers, trackers et pairs</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/torrents.png" alt="Torrents : filtres, recherche, propriétaire de chaque torrent et actions groupées"><br><sub>Torrents : filtres, recherche, propriétaire de chaque torrent et actions groupées</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/torrent-details.png" alt="Détails d’un torrent : statistiques, fichiers, trackers et pairs"><br><sub>Détails d’un torrent : statistiques, fichiers, trackers et pairs</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/player.jpg" alt="Lecture dans le navigateur avec sous-titres"><br><sub>Lecture dans le navigateur avec sous-titres</sub></td>
-    <td width="50%"><img src="docs/screenshots/users.png" alt="Multi-utilisateur : espaces cloisonnés et quotas"><br><sub>Multi-utilisateur : espaces cloisonnés et quotas</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/player.jpg" alt="Lecture dans le navigateur avec sous-titres"><br><sub>Lecture dans le navigateur avec sous-titres</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/users.png" alt="Multi-utilisateur : espaces cloisonnés et quotas"><br><sub>Multi-utilisateur : espaces cloisonnés et quotas</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/dashboard-light.png" alt="Thème clair"><br><sub>Thème clair</sub></td>
-    <td width="50%"><img src="docs/screenshots/login.png" alt="Page de connexion"><br><sub>Page de connexion</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/dashboard-light.png" alt="Thème clair"><br><sub>Thème clair</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/login.png" alt="Page de connexion"><br><sub>Page de connexion</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/screenshots/mobile-dashboard.png" alt="Adapté au mobile" width="260">
+  <img src="docs/screenshots/fr/mobile-dashboard.png" alt="Tableau de bord sur mobile" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/fr/mobile-torrents.png" alt="Liste des torrents sur mobile" width="260">
   <br><sub>Adapté au mobile</sub>
 </p>
 
-<sub>Données de démonstration : films libres de la Blender Foundation (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat) et images officielles d’Ubuntu et de Debian, téléchargés avec l’option WARP.</sub>
+<sub>Captures de l’interface en français (la version anglaise est dans le [README.md](README.md)). Données de démonstration : films libres de la Blender Foundation (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat) et images officielles d’Ubuntu et de Debian, téléchargés avec l’option WARP.</sub>
 
 ---
 
@@ -88,6 +91,7 @@ Docker.
 | **Confidentialité** | Trafic BitTorrent par Cloudflare WARP (gratuit) ou par un VPN, coupe-circuit, état de la protection visible par tous, IP vue par les pairs affichée aux administrateurs |
 | **Multi-utilisateur** | Espaces cloisonnés (chacun ne voit que ses torrents et ses fichiers), quotas, rôles administrateur / utilisateur |
 | **Sécurité** | Argon2id, double authentification TOTP et codes de secours, sessions révocables, protection CSRF, CSP stricte, journal d'audit (détail dans [SECURITY.md](SECURITY.md)) |
+| **Interface** | Français et anglais, au choix depuis la page de connexion, le menu utilisateur ou les paramètres du compte (les messages d’erreur de l’API suivent la langue choisie) ; thème clair, sombre ou celui du système ; responsive |
 | **Administration** | Gestion des comptes, réglages de qBittorrent (limites, file d'attente, ratio, confidentialité), journal d'audit filtrable, outil en ligne de commande de secours |
 
 ## Architecture
@@ -390,7 +394,7 @@ npm run dev                           # API sur :8080, interface sur http://loca
 | Commande | Effet |
 |---|---|
 | `npm run dev` | API (rechargement à chaud, TypeScript exécuté nativement par Node) et interface (Vite) |
-| `npm test` | 96 tests : vecteurs RFC 6238, Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
+| `npm test` | 102 tests : vecteurs RFC 6238, Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
 | `npm run typecheck` | Vérification TypeScript stricte du serveur et de l'interface |
 | `npm run format:check` | Vérification du formatage (Prettier) |
 | `npm run build` | Build de production (interface + serveur) |
@@ -411,7 +415,7 @@ nimbus/
 ├── web/src/
 │   ├── pages/         tableau de bord, torrents, fichiers, partages, paramètres, connexion
 │   ├── components/    interface (ui/), torrents/, files/, graphique des débits, confidentialité
-│   └── lib/           client API, requêtes, formatage, thème
+│   └── lib/           client API, requêtes, formatage, thème, traductions (i18n)
 ├── deploy/
 │   ├── nginx/         vhosts (accès direct et derrière Cloudflare)
 │   ├── caddy/         Caddyfile (HTTPS automatique)
