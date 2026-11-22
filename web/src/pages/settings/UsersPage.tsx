@@ -14,8 +14,123 @@ import { Panel } from '../../components/ui/panel.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatBytes, formatCount, relativeTime } from '../../lib/format.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useMe } from '../../lib/queries.ts';
 import type { AdminUser } from '../../lib/types.ts';
+
+const messages = defineMessages({
+  fr: {
+    updated: 'Utilisateur mis à jour',
+    newTempPassword: 'Un nouveau mot de passe temporaire a été défini.',
+    saveFailed: 'Enregistrement impossible',
+    credentials: 'Identifiants à transmettre',
+    credentialsText: 'Le mot de passe est temporaire : il devra être changé à la première connexion.',
+    done: 'Terminé',
+    username: 'Identifiant',
+    password: 'Mot de passe',
+    copyLabel: (label: string) => `Copier : ${label}`,
+    sendSafely: 'Transmettez-les par un canal sûr. Ils ne seront plus affichés.',
+    edit: (name: string) => `Modifier ${name}`,
+    newUser: 'Nouvel utilisateur',
+    newUserText: 'Chaque utilisateur dispose de son propre espace, isolé des autres.',
+    create: 'Créer le compte',
+    usernameLabel: 'Nom d’utilisateur',
+    usernameHint: '3 à 32 caractères : lettres minuscules, chiffres, « . », « _ », « - ».',
+    newPasswordOptional: 'Nouveau mot de passe (facultatif)',
+    tempPassword: 'Mot de passe temporaire',
+    keepEmpty: 'Laisser vide pour ne pas changer',
+    generate: 'Générer un mot de passe',
+    role: 'Rôle',
+    quota: 'Quota (Go)',
+    quotaHint: 'Vide = illimité',
+    disabledAccount: 'Compte désactivé',
+    disabledAccountText: 'L’utilisateur est déconnecté et ne peut plus se connecter. Ses données sont conservées.',
+    reset2faTitle: (name: string) => `Réinitialiser la 2FA de ${name} ?`,
+    reset2faText:
+      'L’utilisateur pourra se connecter avec son seul mot de passe, puis réactiver la double authentification.',
+    reset: 'Réinitialiser',
+    reset2faDone: 'Double authentification réinitialisée',
+    actionFailed: 'Action impossible',
+    deleteTitle: (name: string) => `Supprimer ${name} ?`,
+    deleteText: (torrents: string, size: string) =>
+      `Le compte, ses ${torrents} torrent(s) et tous ses fichiers (${size}) seront définitivement supprimés. Pour conserver les données, désactivez plutôt le compte.`,
+    deleteForever: 'Supprimer définitivement',
+    deleted: 'Utilisateur supprimé',
+    deleteFailed: 'Suppression impossible',
+    title: 'Utilisateurs',
+    subtitle: 'Comptes ayant accès à la seedbox. Chacun ne voit que ses propres torrents et fichiers.',
+    add: 'Ajouter',
+    none: 'Aucun utilisateur',
+    you: '(vous)',
+    admin: 'Admin',
+    disabled: 'Désactivé',
+    temporaryPassword: 'Mot de passe temporaire',
+    lastLogin: (when: string) => `Dernière connexion ${when}`,
+    neverLoggedIn: 'Jamais connecté',
+    torrents: (n: number) => `${n} torrent${n > 1 ? 's' : ''}`,
+    storageOf: (name: string) => `Stockage de ${name}`,
+    editAction: 'Modifier',
+    reset2fa: 'Réinitialiser la 2FA',
+    delete: 'Supprimer…',
+    actionsFor: (name: string) => `Actions pour ${name}`,
+  },
+  en: {
+    updated: 'User updated',
+    newTempPassword: 'A new temporary password has been set.',
+    saveFailed: 'Could not save',
+    credentials: 'Credentials to pass on',
+    credentialsText: 'The password is temporary: it must be changed at first sign-in.',
+    done: 'Done',
+    username: 'Username',
+    password: 'Password',
+    copyLabel: (label: string) => `Copy: ${label}`,
+    sendSafely: 'Send them through a secure channel. They will not be shown again.',
+    edit: (name: string) => `Edit ${name}`,
+    newUser: 'New user',
+    newUserText: 'Each user has their own space, isolated from the others.',
+    create: 'Create account',
+    usernameLabel: 'Username',
+    usernameHint: '3 to 32 characters: lowercase letters, digits, “.”, “_”, “-”.',
+    newPasswordOptional: 'New password (optional)',
+    tempPassword: 'Temporary password',
+    keepEmpty: 'Leave empty to keep it unchanged',
+    generate: 'Generate a password',
+    role: 'Role',
+    quota: 'Quota (GB)',
+    quotaHint: 'Empty = unlimited',
+    disabledAccount: 'Account disabled',
+    disabledAccountText: 'The user is signed out and can no longer sign in. Their data is kept.',
+    reset2faTitle: (name: string) => `Reset 2FA for ${name}?`,
+    reset2faText:
+      'The user will be able to sign in with their password alone, then enable two-factor authentication again.',
+    reset: 'Reset',
+    reset2faDone: 'Two-factor authentication reset',
+    actionFailed: 'Action failed',
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    deleteText: (torrents: string, size: string) =>
+      `The account, its ${torrents} torrent(s) and all of its files (${size}) will be permanently deleted. To keep the data, disable the account instead.`,
+    deleteForever: 'Delete permanently',
+    deleted: 'User deleted',
+    deleteFailed: 'Could not delete',
+    title: 'Users',
+    subtitle: 'Accounts with access to the seedbox. Each user only sees their own torrents and files.',
+    add: 'Add',
+    none: 'No users',
+    you: '(you)',
+    admin: 'Admin',
+    disabled: 'Disabled',
+    temporaryPassword: 'Temporary password',
+    lastLogin: (when: string) => `Last sign-in ${when}`,
+    neverLoggedIn: 'Never signed in',
+    torrents: (n: number) => `${n} torrent${n === 1 ? '' : 's'}`,
+    storageOf: (name: string) => `Storage of ${name}`,
+    editAction: 'Edit',
+    reset2fa: 'Reset 2FA',
+    delete: 'Delete…',
+    actionsFor: (name: string) => `Actions for ${name}`,
+  },
+});
 
 const GiB = 1024 ** 3;
 
@@ -29,6 +144,8 @@ function inputToQuota(value: string): number | null {
 }
 
 function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boolean; onClose: () => void }) {
+  const t = useMessages(messages);
+  const c = useMessages(commonMessages);
   const queryClient = useQueryClient();
   const toast = useToast();
   const editing = user !== null;
@@ -63,10 +180,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
           quotaBytes: inputToQuota(quota),
           ...(password ? { password } : {}),
         });
-        toast.success(
-          'Utilisateur mis à jour',
-          password ? 'Un nouveau mot de passe temporaire a été défini.' : undefined,
-        );
+        toast.success(t.updated, password ? t.newTempPassword : undefined);
         if (password) setCreated({ username: user.username, password });
         else onClose();
       } else {
@@ -80,7 +194,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
       }
       void queryClient.invalidateQueries({ queryKey: queryKeys.users });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Enregistrement impossible');
+      setError(err instanceof ApiError ? err.message : t.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -92,18 +206,18 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
         open={open}
         onClose={onClose}
         icon={<KeyRound />}
-        title="Identifiants à transmettre"
-        description="Le mot de passe est temporaire : il devra être changé à la première connexion."
+        title={t.credentials}
+        description={t.credentialsText}
         footer={
           <Button variant="primary" onClick={onClose}>
-            Terminé
+            {t.done}
           </Button>
         }
       >
         <div className="space-y-2.5">
           {[
-            ['Identifiant', created.username],
-            ['Mot de passe', created.password],
+            [t.username, created.username],
+            [t.password, created.password],
           ].map(([label, value]) => (
             <div
               key={label}
@@ -111,10 +225,10 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
             >
               <span className="w-28 shrink-0 text-xs text-ink-3">{label}</span>
               <code className="min-w-0 flex-1 truncate font-mono text-sm text-ink">{value}</code>
-              <CopyButton value={value!} compact label={`Copier : ${label}`} />
+              <CopyButton value={value!} compact label={t.copyLabel(label!)} />
             </div>
           ))}
-          <Banner tone="info">Transmettez-les par un canal sûr. Ils ne seront plus affichés.</Banner>
+          <Banner tone="info">{t.sendSafely}</Banner>
         </div>
       </Modal>
     );
@@ -126,12 +240,12 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
       onClose={onClose}
       locked={busy}
       icon={editing ? <Pencil /> : <UserPlus />}
-      title={editing ? `Modifier ${user.username}` : 'Nouvel utilisateur'}
-      description={editing ? undefined : 'Chaque utilisateur dispose de son propre espace, isolé des autres.'}
+      title={editing ? t.edit(user.username) : t.newUser}
+      description={editing ? undefined : t.newUserText}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Annuler
+            {c.cancel}
           </Button>
           <Button
             variant="primary"
@@ -139,7 +253,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
             loading={busy}
             disabled={!editing && (!username || password.length < 10)}
           >
-            {editing ? 'Enregistrer' : 'Créer le compte'}
+            {editing ? c.save : t.create}
           </Button>
         </>
       }
@@ -147,10 +261,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
       <div className="space-y-4">
         {error && <Banner tone="critical">{error}</Banner>}
         {!editing && (
-          <Field
-            label="Nom d’utilisateur"
-            hint="3 à 32 caractères : lettres minuscules, chiffres, « . », « _ », « - »."
-          >
+          <Field label={t.usernameLabel} hint={t.usernameHint}>
             {(id, describedBy) => (
               <Input
                 id={id}
@@ -164,7 +275,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
             )}
           </Field>
         )}
-        <Field label={editing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe temporaire'}>
+        <Field label={editing ? t.newPasswordOptional : t.tempPassword}>
           {(id) => (
             <div className="space-y-2">
               <div className="flex gap-2">
@@ -176,11 +287,11 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
                     autoComplete="new-password"
                     spellCheck={false}
                     className="font-mono"
-                    placeholder={editing ? 'Laisser vide pour ne pas changer' : undefined}
+                    placeholder={editing ? t.keepEmpty : undefined}
                   />
                 </div>
                 <IconButton
-                  label="Générer un mot de passe"
+                  label={t.generate}
                   onClick={() => setPassword(generatePassword(16))}
                   className="size-10 border border-line-strong bg-surface"
                 >
@@ -192,15 +303,15 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
           )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Rôle">
+          <Field label={t.role}>
             {(id) => (
               <Select id={id} value={role} onChange={(e) => setRole(e.target.value as 'admin' | 'user')}>
-                <option value="user">Utilisateur</option>
-                <option value="admin">Administrateur</option>
+                <option value="user">{c.user}</option>
+                <option value="admin">{c.admin}</option>
               </Select>
             )}
           </Field>
-          <Field label="Quota (Go)" hint="Vide = illimité">
+          <Field label={t.quota} hint={t.quotaHint}>
             {(id, describedBy) => (
               <Input
                 id={id}
@@ -208,7 +319,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
                 value={quota}
                 onChange={(e) => setQuota(e.target.value)}
                 inputMode="decimal"
-                placeholder="Illimité"
+                placeholder={c.unlimited}
               />
             )}
           </Field>
@@ -217,8 +328,8 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
           <Switch
             checked={disabled}
             onChange={setDisabled}
-            label="Compte désactivé"
-            description="L’utilisateur est déconnecté et ne peut plus se connecter. Ses données sont conservées."
+            label={t.disabledAccount}
+            description={t.disabledAccountText}
           />
         )}
       </div>
@@ -228,6 +339,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
 
 export function UsersPage() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
   const queryClient = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -238,44 +350,43 @@ export function UsersPage() {
 
   const reset2fa = async (user: AdminUser) => {
     const { confirmed } = await confirm({
-      title: `Réinitialiser la 2FA de ${user.username} ?`,
-      message:
-        'L’utilisateur pourra se connecter avec son seul mot de passe, puis réactiver la double authentification.',
-      confirmLabel: 'Réinitialiser',
+      title: t.reset2faTitle(user.username),
+      message: t.reset2faText,
+      confirmLabel: t.reset,
       danger: true,
     });
     if (!confirmed) return;
     try {
       await api.updateUser(user.id, { resetTwoFactor: true });
-      toast.success('Double authentification réinitialisée');
+      toast.success(t.reset2faDone);
       void queryClient.invalidateQueries({ queryKey: queryKeys.users });
     } catch (error) {
-      toast.error('Action impossible', error instanceof ApiError ? error.message : undefined);
+      toast.error(t.actionFailed, error instanceof ApiError ? error.message : undefined);
     }
   };
 
   const remove = async (user: AdminUser) => {
     const { confirmed } = await confirm({
-      title: `Supprimer ${user.username} ?`,
-      message: `Le compte, ses ${formatCount(user.usage.torrents)} torrent(s) et tous ses fichiers (${formatBytes(user.usage.bytes)}) seront définitivement supprimés. Pour conserver les données, désactivez plutôt le compte.`,
-      confirmLabel: 'Supprimer définitivement',
+      title: t.deleteTitle(user.username),
+      message: t.deleteText(formatCount(user.usage.torrents), formatBytes(user.usage.bytes)),
+      confirmLabel: t.deleteForever,
       danger: true,
     });
     if (!confirmed) return;
     try {
       await api.deleteUser(user.id);
-      toast.success('Utilisateur supprimé');
+      toast.success(t.deleted);
       void queryClient.invalidateQueries({ queryKey: queryKeys.users });
     } catch (error) {
-      toast.error('Suppression impossible', error instanceof ApiError ? error.message : undefined);
+      toast.error(t.deleteFailed, error instanceof ApiError ? error.message : undefined);
     }
   };
 
   return (
     <>
       <Panel
-        title="Utilisateurs"
-        description="Comptes ayant accès à la seedbox. Chacun ne voit que ses propres torrents et fichiers."
+        title={t.title}
+        description={t.subtitle}
         padded={false}
         action={
           <Button
@@ -287,7 +398,7 @@ export function UsersPage() {
               setFormOpen(true);
             }}
           >
-            Ajouter
+            {t.add}
           </Button>
         }
       >
@@ -298,7 +409,7 @@ export function UsersPage() {
             ))}
           </div>
         ) : users.length === 0 ? (
-          <EmptyState icon={<Users />} title="Aucun utilisateur" />
+          <EmptyState icon={<Users />} title={t.none} />
         ) : (
           <ul className="divide-y divide-line border-t border-line">
             {users.map((user) => (
@@ -308,29 +419,25 @@ export function UsersPage() {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-ink">
                       {user.username}
-                      {user.id === me?.user.id && <span className="text-xs font-normal text-ink-3">(vous)</span>}
-                      {user.role === 'admin' && <Badge tone="brand">Admin</Badge>}
+                      {user.id === me?.user.id && <span className="text-xs font-normal text-ink-3">{t.you}</span>}
+                      {user.role === 'admin' && <Badge tone="brand">{t.admin}</Badge>}
                       {user.twoFactorEnabled && <Badge tone="good">2FA</Badge>}
                       {user.disabled && (
                         <Badge tone="critical" icon={<Ban className="size-3" />}>
-                          Désactivé
+                          {t.disabled}
                         </Badge>
                       )}
-                      {user.mustChangePassword && !user.disabled && (
-                        <Badge tone="warning">Mot de passe temporaire</Badge>
-                      )}
+                      {user.mustChangePassword && !user.disabled && <Badge tone="warning">{t.temporaryPassword}</Badge>}
                     </p>
                     <p className="mt-0.5 text-xs text-ink-3">
-                      {user.lastLoginAt ? `Dernière connexion ${relativeTime(user.lastLoginAt)}` : 'Jamais connecté'}
+                      {user.lastLoginAt ? t.lastLogin(relativeTime(user.lastLoginAt)) : t.neverLoggedIn}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-4 sm:w-72">
                   <div className="min-w-0 flex-1">
                     <div className="mb-1.5 flex justify-between text-xs">
-                      <span className="text-ink-3">
-                        {formatCount(user.usage.torrents)} torrent{user.usage.torrents > 1 ? 's' : ''}
-                      </span>
+                      <span className="text-ink-3">{t.torrents(user.usage.torrents)}</span>
                       <span className="tabular-nums text-ink-2">
                         {formatBytes(user.usage.bytes)}
                         {user.quotaBytes ? ` / ${formatBytes(user.quotaBytes)}` : ''}
@@ -340,13 +447,13 @@ export function UsersPage() {
                       value={user.quotaBytes ? user.usage.bytes / user.quotaBytes : 0}
                       tone="severity"
                       size="xs"
-                      label={`Stockage de ${user.username}`}
+                      label={t.storageOf(user.username)}
                     />
                   </div>
                   <Menu
                     items={[
                       {
-                        label: 'Modifier',
+                        label: t.editAction,
                         icon: <Pencil />,
                         onSelect: () => {
                           setEditing(user);
@@ -354,20 +461,20 @@ export function UsersPage() {
                         },
                       },
                       user.twoFactorEnabled && {
-                        label: 'Réinitialiser la 2FA',
+                        label: t.reset2fa,
                         icon: <ShieldOff />,
                         onSelect: () => void reset2fa(user),
                       },
                       user.id !== me?.user.id && 'separator',
                       user.id !== me?.user.id && {
-                        label: 'Supprimer…',
+                        label: t.delete,
                         icon: <Trash2 />,
                         onSelect: () => void remove(user),
                         danger: true,
                       },
                     ]}
                     trigger={(props) => (
-                      <IconButton label={`Actions pour ${user.username}`} size="sm" {...props}>
+                      <IconButton label={t.actionsFor(user.username)} size="sm" {...props}>
                         <Ellipsis className="size-4" />
                       </IconButton>
                     )}

@@ -2,13 +2,79 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, RadioTower } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ApiError, api, type TrackerReplacePreview } from '../../lib/api.ts';
-import { maskTrackerUrl, plural } from '../../lib/format.ts';
+import { maskTrackerUrl } from '../../lib/format.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys } from '../../lib/queries.ts';
 import { Button } from '../ui/button.tsx';
 import { Banner } from '../ui/feedback.tsx';
 import { Field, Input } from '../ui/form.tsx';
 import { Modal } from '../ui/modal.tsx';
 import { useToast } from '../ui/toast.tsx';
+
+const messages = defineMessages({
+  fr: {
+    previewFailed: 'Aperçu impossible',
+    updated: (n: number) => (n > 1 ? `${n} URL d’annonce mises à jour` : `${n} URL d’annonce mise à jour`),
+    inTorrents: (n: number, failed: number) =>
+      `Dans ${n} torrent${n > 1 ? 's' : ''}${failed ? ` · ${failed} échec(s)` : ''}.`,
+    replaceFailed: 'Remplacement impossible',
+    title: 'Modifier les trackers',
+    description: (n: number) =>
+      `${n} torrent${n > 1 ? 's sélectionnés' : ' sélectionné'}. Remplacez un texte dans leurs URL d’annonce : nouveau domaine, nouvelle passkey…`,
+    preview: 'Prévisualiser',
+    apply: 'Appliquer',
+    find: 'Rechercher',
+    findHint: '3 caractères minimum, sensible à la casse',
+    findPlaceholder: 'ancien-tracker.org',
+    replace: 'Remplacer par',
+    replaceHint: 'Laisser vide pour supprimer le texte',
+    replacePlaceholder: 'nouveau-tracker.org',
+    stale: 'Les critères ont changé : relancez l’aperçu.',
+    noMatch: 'Aucune URL d’annonce ne contient ce texte',
+    alreadyUpToDate: (n: number) => (n > 1 ? `${n} trackers sont déjà à jour.` : `${n} tracker est déjà à jour.`),
+    checkInput: 'Vérifiez la saisie (majuscules comprises).',
+    wouldBeInvalid: (n: number) => (n > 1 ? `${n} URL deviendraient invalides` : `${n} URL deviendrait invalide`),
+    summaryUrls: (n: number) => `${n} URL d’annonce`,
+    summaryIn: 'dans',
+    summaryTorrents: (n: number) => `${n} torrent${n > 1 ? 's' : ''}`,
+    summaryEnd: 'seront modifiées',
+    upToDate: (n: number) => `${n} déjà à jour`,
+    becomes: 'devient',
+    andMore: (n: number) => `… et ${n} autre(s).`,
+  },
+  en: {
+    previewFailed: 'Could not preview',
+    updated: (n: number) => (n === 1 ? '1 announce URL updated' : `${n} announce URLs updated`),
+    inTorrents: (n: number, failed: number) =>
+      `In ${n} torrent${n === 1 ? '' : 's'}${failed ? ` · ${failed} failed` : ''}.`,
+    replaceFailed: 'Could not replace',
+    title: 'Edit trackers',
+    description: (n: number) =>
+      `${n} torrent${n === 1 ? '' : 's'} selected. Replace text in their announce URLs: new domain, new passkey…`,
+    preview: 'Preview',
+    apply: 'Apply',
+    find: 'Find',
+    findHint: 'At least 3 characters, case-sensitive',
+    findPlaceholder: 'old-tracker.org',
+    replace: 'Replace with',
+    replaceHint: 'Leave empty to remove the text',
+    replacePlaceholder: 'new-tracker.org',
+    stale: 'The criteria have changed: run the preview again.',
+    noMatch: 'No announce URL contains this text',
+    alreadyUpToDate: (n: number) =>
+      n === 1 ? '1 tracker is already up to date.' : `${n} trackers are already up to date.`,
+    checkInput: 'Check your input (case matters).',
+    wouldBeInvalid: (n: number) => (n === 1 ? '1 URL would become invalid' : `${n} URLs would become invalid`),
+    summaryUrls: (n: number) => `${n} announce URL${n === 1 ? '' : 's'}`,
+    summaryIn: 'in',
+    summaryTorrents: (n: number) => `${n} torrent${n === 1 ? '' : 's'}`,
+    summaryEnd: 'will be changed',
+    upToDate: (n: number) => `${n} already up to date`,
+    becomes: 'becomes',
+    andMore: (n: number) => `… and ${n} more.`,
+  },
+});
 
 /**
  * Remplacement en lot dans les URL d'annonce des torrents sélectionnés : nouveau domaine ou
@@ -25,6 +91,8 @@ export function ReplaceTrackersDialog({
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const m = useMessages(messages);
+  const c = useMessages(commonMessages);
   const [find, setFind] = useState('');
   const [replace, setReplace] = useState('');
   const [preview, setPreview] = useState<TrackerReplacePreview | null>(null);
@@ -54,7 +122,7 @@ export function ReplaceTrackersDialog({
       setPreviewFor(inputs);
     } catch (err) {
       setPreview(null);
-      setError(err instanceof ApiError ? err.message : 'Aperçu impossible');
+      setError(err instanceof ApiError ? err.message : m.previewFailed);
     } finally {
       setBusy(null);
     }
@@ -65,15 +133,12 @@ export function ReplaceTrackersDialog({
     setError(null);
     try {
       const result = await api.applyTrackerReplace({ hashes, find, replace });
-      toast.success(
-        `${plural(result.trackers, 'URL d’annonce mise à jour', 'URL d’annonce mises à jour')}`,
-        `Dans ${plural(result.torrents, 'torrent')}${result.failed ? ` · ${result.failed} échec(s)` : ''}.`,
-      );
+      toast.success(m.updated(result.trackers), m.inTorrents(result.torrents, result.failed));
       void queryClient.invalidateQueries({ queryKey: queryKeys.torrents });
       void queryClient.invalidateQueries({ queryKey: ['torrent'] });
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Remplacement impossible');
+      setError(err instanceof ApiError ? err.message : m.replaceFailed);
     } finally {
       setBusy(null);
     }
@@ -86,18 +151,18 @@ export function ReplaceTrackersDialog({
       locked={busy !== null}
       width="lg"
       icon={<RadioTower />}
-      title="Modifier les trackers"
-      description={`${plural(hashes.length, 'torrent sélectionné', 'torrents sélectionnés')}. Remplacez un texte dans leurs URL d’annonce : nouveau domaine, nouvelle passkey…`}
+      title={m.title}
+      description={m.description(hashes.length)}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy !== null}>
-            Annuler
+            {c.cancel}
           </Button>
           <Button onClick={runPreview} loading={busy === 'preview'} disabled={find.length < 3 || busy !== null}>
-            Prévisualiser
+            {m.preview}
           </Button>
           <Button variant="primary" onClick={apply} loading={busy === 'apply'} disabled={!canApply || busy !== null}>
-            Appliquer
+            {m.apply}
           </Button>
         </>
       }
@@ -110,14 +175,14 @@ export function ReplaceTrackersDialog({
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Rechercher" hint="3 caractères minimum, sensible à la casse">
+          <Field label={m.find} hint={m.findHint}>
             {(id, describedBy) => (
               <Input
                 id={id}
                 aria-describedby={describedBy}
                 value={find}
                 onChange={(e) => setFind(e.target.value)}
-                placeholder="ancien-tracker.org"
+                placeholder={m.findPlaceholder}
                 className="font-mono text-[13px]"
                 spellCheck={false}
                 autoComplete="off"
@@ -125,14 +190,14 @@ export function ReplaceTrackersDialog({
               />
             )}
           </Field>
-          <Field label="Remplacer par" hint="Laisser vide pour supprimer le texte">
+          <Field label={m.replace} hint={m.replaceHint}>
             {(id, describedBy) => (
               <Input
                 id={id}
                 aria-describedby={describedBy}
                 value={replace}
                 onChange={(e) => setReplace(e.target.value)}
-                placeholder="nouveau-tracker.org"
+                placeholder={m.replacePlaceholder}
                 className="font-mono text-[13px]"
                 spellCheck={false}
                 autoComplete="off"
@@ -141,27 +206,22 @@ export function ReplaceTrackersDialog({
           </Field>
         </div>
         <button type="submit" className="sr-only" tabIndex={-1}>
-          Prévisualiser
+          {m.preview}
         </button>
       </form>
 
       <div className="mt-5 space-y-3">
         {error && <Banner tone="critical">{error}</Banner>}
-        {preview && !fresh && <Banner tone="info">Les critères ont changé : relancez l’aperçu.</Banner>}
+        {preview && !fresh && <Banner tone="info">{m.stale}</Banner>}
         {fresh && preview.trackers === 0 && preview.invalid === 0 && (
-          <Banner tone="warning" title="Aucune URL d’annonce ne contient ce texte">
-            {preview.duplicates > 0
-              ? `${plural(preview.duplicates, 'tracker est déjà à jour', 'trackers sont déjà à jour')}.`
-              : 'Vérifiez la saisie (majuscules comprises).'}
+          <Banner tone="warning" title={m.noMatch}>
+            {preview.duplicates > 0 ? m.alreadyUpToDate(preview.duplicates) : m.checkInput}
           </Banner>
         )}
         {fresh && preview.invalid > 0 && (
-          <Banner
-            tone="critical"
-            title={`${plural(preview.invalid, 'URL deviendrait invalide', 'URL deviendraient invalides')}`}
-          >
+          <Banner tone="critical" title={m.wouldBeInvalid(preview.invalid)}>
             {preview.invalidExamples[0] && (
-              <span className="break-all font-mono text-xs">
+              <span className="wrap-anywhere font-mono text-xs">
                 {maskTrackerUrl(preview.invalidExamples[0].to)} — {preview.invalidExamples[0].reason}
               </span>
             )}
@@ -170,9 +230,9 @@ export function ReplaceTrackersDialog({
         {fresh && preview.trackers > 0 && (
           <div className="rounded-xl border border-line bg-surface-2/40">
             <p className="border-b border-line px-4 py-3 text-sm text-ink">
-              <span className="font-semibold">{plural(preview.trackers, 'URL d’annonce', 'URL d’annonce')}</span> dans{' '}
-              <span className="font-semibold">{plural(preview.torrents, 'torrent')}</span> seront modifiées
-              {preview.duplicates > 0 && <span className="text-ink-3"> · {preview.duplicates} déjà à jour</span>}
+              <span className="font-semibold">{m.summaryUrls(preview.trackers)}</span> {m.summaryIn}{' '}
+              <span className="font-semibold">{m.summaryTorrents(preview.torrents)}</span> {m.summaryEnd}
+              {preview.duplicates > 0 && <span className="text-ink-3"> · {m.upToDate(preview.duplicates)}</span>}
             </p>
             <ul className="divide-y divide-line">
               {preview.examples.map((example) => (
@@ -182,7 +242,7 @@ export function ReplaceTrackersDialog({
                   </p>
                   <p className="flex min-w-0 items-center gap-2 font-mono text-xs">
                     <span className="min-w-0 truncate text-ink-3 line-through">{maskTrackerUrl(example.from)}</span>
-                    <ArrowRight className="size-3.5 shrink-0 text-ink-3" aria-label="devient" />
+                    <ArrowRight className="size-3.5 shrink-0 text-ink-3" aria-label={m.becomes} />
                     <span className="min-w-0 truncate text-ink">{maskTrackerUrl(example.to)}</span>
                   </p>
                 </li>
@@ -190,7 +250,7 @@ export function ReplaceTrackersDialog({
             </ul>
             {preview.trackers > preview.examples.length && (
               <p className="border-t border-line px-4 py-2 text-xs text-ink-3">
-                … et {preview.trackers - preview.examples.length} autre(s).
+                {m.andMore(preview.trackers - preview.examples.length)}
               </p>
             )}
           </div>

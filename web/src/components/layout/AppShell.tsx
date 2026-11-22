@@ -6,6 +6,7 @@ import {
   FileUp,
   FolderOpen,
   KeyRound,
+  Languages,
   LayoutDashboard,
   Link2,
   LogOut,
@@ -26,6 +27,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
 import { formatSpeed } from '../../lib/format.ts';
+import { defineMessages, LANGUAGES, useLang, useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { resetStatsHistory, useMe, useMeta, useStats } from '../../lib/queries.ts';
 import { useTheme, type ThemePreference } from '../../lib/theme.tsx';
 import type { User } from '../../lib/types.ts';
@@ -47,17 +50,80 @@ export function useShell(): ShellContextValue {
   return context;
 }
 
-const mainNav = [
-  { to: '/', label: 'Tableau de bord', icon: LayoutDashboard, end: true },
-  { to: '/torrents', label: 'Torrents', icon: ArrowDownUp },
-  { to: '/files', label: 'Fichiers', icon: FolderOpen },
-  { to: '/shares', label: 'Partages', icon: Link2 },
+const messages = defineMessages({
+  fr: {
+    nav: {
+      dashboard: 'Tableau de bord',
+      torrents: 'Torrents',
+      files: 'Fichiers',
+      shares: 'Partages',
+      users: 'Utilisateurs',
+      server: 'Serveur',
+      audit: 'Journal d’audit',
+    },
+    liveRate: 'Débit en direct',
+    qbtConnected: 'qBittorrent connecté',
+    qbtUnreachable: 'qBittorrent injoignable',
+    altSpeed: 'Vitesse réduite active',
+    myAccount: 'Mon compte',
+    security: 'Sécurité',
+    lightTheme: 'Thème clair',
+    darkTheme: 'Thème sombre',
+    systemTheme: 'Thème du système',
+    logout: 'Se déconnecter',
+    mainNav: 'Navigation principale',
+    administration: 'Administration',
+    settings: 'Paramètres',
+    navigation: 'Navigation',
+    closeMenu: 'Fermer le menu',
+    openMenu: 'Ouvrir le menu',
+    dropTitle: 'Déposez vos fichiers .torrent',
+    dropText: 'Ils seront ajoutés à votre espace',
+  },
+  en: {
+    nav: {
+      dashboard: 'Dashboard',
+      torrents: 'Torrents',
+      files: 'Files',
+      shares: 'Shares',
+      users: 'Users',
+      server: 'Server',
+      audit: 'Audit log',
+    },
+    liveRate: 'Live transfer rate',
+    qbtConnected: 'qBittorrent connected',
+    qbtUnreachable: 'qBittorrent unreachable',
+    altSpeed: 'Reduced speed active',
+    myAccount: 'My account',
+    security: 'Security',
+    lightTheme: 'Light theme',
+    darkTheme: 'Dark theme',
+    systemTheme: 'System theme',
+    logout: 'Sign out',
+    mainNav: 'Main navigation',
+    administration: 'Administration',
+    settings: 'Settings',
+    navigation: 'Navigation',
+    closeMenu: 'Close menu',
+    openMenu: 'Open menu',
+    dropTitle: 'Drop your .torrent files',
+    dropText: 'They will be added to your space',
+  },
+});
+
+type NavKey = keyof (typeof messages)['fr']['nav'];
+
+const mainNav: { to: string; key: NavKey; icon: typeof Users; end?: boolean }[] = [
+  { to: '/', key: 'dashboard', icon: LayoutDashboard, end: true },
+  { to: '/torrents', key: 'torrents', icon: ArrowDownUp },
+  { to: '/files', key: 'files', icon: FolderOpen },
+  { to: '/shares', key: 'shares', icon: Link2 },
 ];
 
-const adminNav = [
-  { to: '/settings/users', label: 'Utilisateurs', icon: Users },
-  { to: '/settings/server', label: 'Serveur', icon: Server },
-  { to: '/settings/audit', label: 'Journal d’audit', icon: ScrollText },
+const adminNav: { to: string; key: NavKey; icon: typeof Users }[] = [
+  { to: '/settings/users', key: 'users', icon: Users },
+  { to: '/settings/server', key: 'server', icon: Server },
+  { to: '/settings/audit', key: 'audit', icon: ScrollText },
 ];
 
 function NavItem({
@@ -110,30 +176,32 @@ function NavItem({
 }
 
 function SpeedWidget() {
+  const m = useMessages(messages);
+  const c = useMessages(commonMessages);
   const { data } = useStats();
   const connected = data?.connected ?? true;
   return (
     <div className="rounded-xl border border-line bg-surface-2/60 p-3">
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Débit en direct</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">{m.liveRate}</span>
         <span
           className="flex items-center gap-1.5 text-[11px] text-ink-3"
-          title={connected ? 'qBittorrent connecté' : 'qBittorrent injoignable'}
+          title={connected ? m.qbtConnected : m.qbtUnreachable}
         >
-          {data?.server?.altSpeed && <Turtle className="size-3.5 text-warning" aria-label="Vitesse réduite active" />}
+          {data?.server?.altSpeed && <Turtle className="size-3.5 text-warning" aria-label={m.altSpeed} />}
           <span className={cn('size-1.5 rounded-full', connected ? 'bg-good' : 'bg-critical')} />
-          {connected ? 'En ligne' : 'Hors ligne'}
+          {connected ? c.online : c.offline}
         </span>
       </div>
       <div className="space-y-1.5">
         <div className="flex items-center gap-2 text-sm">
           <span className="h-0.5 w-3 rounded-full bg-dl" aria-hidden />
-          <span className="text-ink-3">Réception</span>
+          <span className="text-ink-3">{c.reception}</span>
           <span className="ml-auto font-medium tabular-nums text-ink">{formatSpeed(data?.speeds.dl ?? 0)}</span>
         </div>
         <div className="flex items-center gap-2 text-sm">
           <span className="h-0.5 w-3 rounded-full bg-ul" aria-hidden />
-          <span className="text-ink-3">Envoi</span>
+          <span className="text-ink-3">{c.upload}</span>
           <span className="ml-auto font-medium tabular-nums text-ink">{formatSpeed(data?.speeds.ul ?? 0)}</span>
         </div>
       </div>
@@ -176,6 +244,9 @@ function UserMenu({ user }: { user: User }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { preference, setPreference } = useTheme();
+  const { lang, setLang } = useLang();
+  const m = useMessages(messages);
+  const c = useMessages(commonMessages);
 
   const logout = async () => {
     await api.logout().catch(() => undefined);
@@ -197,14 +268,21 @@ function UserMenu({ user }: { user: User }) {
       align="start"
       width={232}
       items={[
-        { label: 'Mon compte', icon: <KeyRound />, onSelect: () => navigate('/settings/account') },
-        { label: 'Sécurité', icon: <ShieldCheck />, onSelect: () => navigate('/settings/security') },
+        { label: m.myAccount, icon: <KeyRound />, onSelect: () => navigate('/settings/account') },
+        { label: m.security, icon: <ShieldCheck />, onSelect: () => navigate('/settings/security') },
         'separator',
-        themeItem('light', 'Thème clair', <Sun />),
-        themeItem('dark', 'Thème sombre', <Moon />),
-        themeItem('system', 'Thème du système', <Monitor />),
+        themeItem('light', m.lightTheme, <Sun />),
+        themeItem('dark', m.darkTheme, <Moon />),
+        themeItem('system', m.systemTheme, <Monitor />),
         'separator',
-        { label: 'Se déconnecter', icon: <LogOut />, onSelect: logout, danger: true },
+        ...LANGUAGES.map((option) => ({
+          label: option.label,
+          icon: <Languages />,
+          onSelect: () => setLang(option.value),
+          hint: lang === option.value ? <Check className="size-4 text-brand-ink" /> : undefined,
+        })),
+        'separator',
+        { label: m.logout, icon: <LogOut />, onSelect: logout, danger: true },
       ]}
       trigger={(props) => (
         <button
@@ -215,7 +293,7 @@ function UserMenu({ user }: { user: User }) {
           <Avatar name={user.username} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium text-ink">{user.username}</span>
-            <span className="block text-xs text-ink-3">{user.role === 'admin' ? 'Administrateur' : 'Utilisateur'}</span>
+            <span className="block text-xs text-ink-3">{user.role === 'admin' ? c.admin : c.user}</span>
           </span>
           <ChevronsUpDown className="size-4 text-ink-3" />
         </button>
@@ -225,6 +303,7 @@ function UserMenu({ user }: { user: User }) {
 }
 
 function SidebarContent({ user, appName, onNavigate }: { user: User; appName: string; onNavigate?: () => void }) {
+  const m = useMessages(messages);
   const { data: stats } = useStats();
   return (
     <div className="flex h-full flex-col gap-6 px-4 pb-4 pt-5">
@@ -232,12 +311,13 @@ function SidebarContent({ user, appName, onNavigate }: { user: User; appName: st
         <LogoMark />
         <span className="text-[17px] font-semibold tracking-tight">{appName}</span>
       </div>
-      <nav className="flex flex-1 flex-col gap-6 overflow-y-auto" aria-label="Navigation principale">
+      <nav className="flex flex-1 flex-col gap-6 overflow-y-auto" aria-label={m.mainNav}>
         <div className="space-y-0.5">
-          {mainNav.map((item) => (
+          {mainNav.map(({ key, ...item }) => (
             <NavItem
               key={item.to}
               {...item}
+              label={m.nav[key]}
               onNavigate={onNavigate}
               badge={item.to === '/torrents' ? stats?.counts.active : undefined}
             />
@@ -245,14 +325,16 @@ function SidebarContent({ user, appName, onNavigate }: { user: User; appName: st
         </div>
         {user.role === 'admin' && (
           <div className="space-y-0.5">
-            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-3">Administration</p>
-            {adminNav.map((item) => (
-              <NavItem key={item.to} {...item} onNavigate={onNavigate} />
+            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-3">
+              {m.administration}
+            </p>
+            {adminNav.map(({ key, ...item }) => (
+              <NavItem key={item.to} {...item} label={m.nav[key]} onNavigate={onNavigate} />
             ))}
           </div>
         )}
         <div className="mt-auto space-y-0.5">
-          <NavItem to="/settings/account" label="Paramètres" icon={Settings} onNavigate={onNavigate} />
+          <NavItem to="/settings/account" label={m.settings} icon={Settings} onNavigate={onNavigate} />
         </div>
       </nav>
       <SpeedWidget />
@@ -262,6 +344,7 @@ function SidebarContent({ user, appName, onNavigate }: { user: User; appName: st
 }
 
 function MobileNav({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const m = useMessages(messages);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -273,7 +356,7 @@ function MobileNav({ open, onClose, children }: { open: boolean; onClose: () => 
     <dialog
       ref={ref}
       className="drawer drawer-left"
-      aria-label="Navigation"
+      aria-label={m.navigation}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -282,7 +365,7 @@ function MobileNav({ open, onClose, children }: { open: boolean; onClose: () => 
     >
       {open && (
         <div className="relative h-full border-r border-line bg-surface">
-          <IconButton label="Fermer le menu" onClick={onClose} className="absolute right-3 top-4">
+          <IconButton label={m.closeMenu} onClick={onClose} className="absolute right-3 top-4">
             <X className="size-5" />
           </IconButton>
           {children}
@@ -295,6 +378,7 @@ function MobileNav({ open, onClose, children }: { open: boolean; onClose: () => 
 export function AppShell() {
   const { data: me } = useMe();
   const { data: meta } = useMeta();
+  const m = useMessages(messages);
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
@@ -361,7 +445,7 @@ export function AppShell() {
         </aside>
 
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-bg/80 px-4 backdrop-blur-xl lg:hidden">
-          <IconButton label="Ouvrir le menu" onClick={() => setMobileOpen(true)}>
+          <IconButton label={m.openMenu} onClick={() => setMobileOpen(true)}>
             <MenuIcon className="size-5" />
           </IconButton>
           <LogoMark className="size-7" />
@@ -382,8 +466,8 @@ export function AppShell() {
           <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-bg/70 p-6 backdrop-blur-sm">
             <div className="flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed border-brand/60 bg-surface/90 px-12 py-10 text-center shadow-2xl">
               <FileUp className="size-10 text-brand-ink" />
-              <p className="text-lg font-semibold">Déposez vos fichiers .torrent</p>
-              <p className="text-sm text-ink-3">Ils seront ajoutés à votre espace</p>
+              <p className="text-lg font-semibold">{m.dropTitle}</p>
+              <p className="text-sm text-ink-3">{m.dropText}</p>
             </div>
           </div>
         )}

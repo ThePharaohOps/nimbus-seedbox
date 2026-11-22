@@ -24,33 +24,147 @@ import { Panel, StatTile } from '../components/ui/panel.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { cn } from '../lib/cn.ts';
-import {
-  formatBytes,
-  formatCount,
-  formatPercent,
-  formatRatio,
-  formatSpeed,
-  plural,
-  relativeTime,
-} from '../lib/format.ts';
+import { formatBytes, formatCount, formatPercent, formatRatio, formatSpeed, relativeTime } from '../lib/format.ts';
+import { defineMessages, useMessages } from '../lib/i18n.tsx';
 import { queryKeys, useMe, useStats, useTorrents } from '../lib/queries.ts';
 import type { Stats } from '../lib/types.ts';
 
-function greeting(): string {
-  const hour = new Date().getHours();
-  return hour < 6 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir';
-}
+const messages = defineMessages({
+  fr: {
+    greeting: (hour: number): string => (hour < 6 ? 'Bonne nuit' : hour < 18 ? 'Bonjour' : 'Bonsoir'),
+    parts: { downloading: 'Téléchargement', seeding: 'Partage', completed: 'Terminés', waiting: 'En attente' },
+    activity: 'Activité',
+    torrentCount: (n: number) => `${n} torrent${n > 1 ? 's' : ''}`,
+    loading: 'Chargement…',
+    seeAll: 'Tout voir',
+    inError: (n: number) => `${n} torrent${n > 1 ? 's' : ''} en erreur`,
+    recent: 'Ajouts récents',
+    allTorrents: 'Tous les torrents',
+    noTorrents: 'Aucun torrent pour l’instant',
+    noTorrentsText: 'Ajoutez un lien magnet ou déposez un fichier .torrent n’importe où sur la page.',
+    addTorrent: 'Ajouter un torrent',
+    connection: {
+      connected: 'Connecté',
+      firewalled: 'Derrière un pare-feu',
+      disconnected: 'Déconnecté',
+    } as Record<string, string>,
+    outboundOnly: 'Sortant uniquement',
+    unknown: 'Inconnu',
+    unreachable: 'Injoignable',
+    altOn: 'Vitesse réduite activée',
+    altOff: 'Vitesse normale rétablie',
+    actionFailed: 'Action impossible',
+    network: 'Réseau',
+    outboundHint: 'Normal avec WARP : les pairs ne peuvent pas initier de connexion vers vous',
+    dhtNodes: 'Nœuds DHT',
+    connectedPeers: 'Pairs connectés',
+    globalLimits: 'Limites globales',
+    server: 'Serveur',
+    serverText: 'État du moteur BitTorrent',
+    settings: 'Réglages',
+    altSpeed: 'Vitesse réduite',
+    altSpeedText: 'Applique les limites alternatives.',
+    yourSpace: 'Votre espace',
+    yourSpaceText: 'Stockage et activité de votre compte',
+    used: 'Espace utilisé',
+    noQuota: 'Aucun quota n’est appliqué à votre compte.',
+    torrents: 'Torrents',
+    active: 'Actifs',
+    activeNow: (n: number) => `${n} transfert${n > 1 ? 's actifs' : ' actif'} en ce moment`,
+    engineDown: 'Le moteur BitTorrent est injoignable',
+    loadingDashboard: 'Chargement de votre tableau de bord…',
+    qbtDown: 'qBittorrent est injoignable',
+    qbtDownText: 'Les données affichées peuvent être obsolètes. Le panneau se reconnectera automatiquement.',
+    tunnelDown: 'Connexion protégée momentanément coupée',
+    tunnelDownText:
+      'Les transferts sont suspendus par le coupe-circuit jusqu’au retour du tunnel WARP (généralement en quelques secondes). L’adresse du serveur n’est jamais exposée.',
+    reception: 'Réception',
+    downloadsInProgress: (n: number) => `${n} téléchargement${n > 1 ? 's' : ''} en cours`,
+    upload: 'Envoi',
+    seedingCount: (n: number) => `${n} torrent${n > 1 ? 's' : ''} en partage`,
+    globalRatio: 'Ratio global',
+    ratio: 'Ratio',
+    totals: (up: string, down: string) => `${up} envoyés · ${down} reçus`,
+    storage: 'Stockage',
+    free: (size: string) => `${size} libres`,
+    ofQuota: (size: string) => `sur ${size} de quota`,
+    ofTotal: (size: string) => `sur ${size} au total`,
+    storageUsage: 'Occupation du stockage',
+  },
+  en: {
+    // « Good night » est une formule d'au revoir : la nuit, on salue par « Good evening ».
+    greeting: (hour: number) =>
+      hour >= 6 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening',
+    parts: { downloading: 'Downloading', seeding: 'Seeding', completed: 'Completed', waiting: 'Waiting' },
+    activity: 'Activity',
+    torrentCount: (n: number) => `${n} torrent${n === 1 ? '' : 's'}`,
+    loading: 'Loading…',
+    seeAll: 'See all',
+    inError: (n: number) => `${n} torrent${n === 1 ? '' : 's'} with errors`,
+    recent: 'Recently added',
+    allTorrents: 'All torrents',
+    noTorrents: 'No torrents yet',
+    noTorrentsText: 'Add a magnet link or drop a .torrent file anywhere on the page.',
+    addTorrent: 'Add a torrent',
+    connection: { connected: 'Connected', firewalled: 'Firewalled', disconnected: 'Disconnected' },
+    outboundOnly: 'Outbound only',
+    unknown: 'Unknown',
+    unreachable: 'Unreachable',
+    altOn: 'Reduced speed enabled',
+    altOff: 'Normal speed restored',
+    actionFailed: 'Action failed',
+    network: 'Network',
+    outboundHint: 'Normal with WARP: peers cannot initiate connections to you',
+    dhtNodes: 'DHT nodes',
+    connectedPeers: 'Connected peers',
+    globalLimits: 'Global limits',
+    server: 'Server',
+    serverText: 'BitTorrent engine status',
+    settings: 'Settings',
+    altSpeed: 'Reduced speed',
+    altSpeedText: 'Applies the alternative limits.',
+    yourSpace: 'Your space',
+    yourSpaceText: 'Storage and activity of your account',
+    used: 'Space used',
+    noQuota: 'No quota applies to your account.',
+    torrents: 'Torrents',
+    active: 'Active',
+    activeNow: (n: number) => `${n} active transfer${n === 1 ? '' : 's'} right now`,
+    engineDown: 'The BitTorrent engine is unreachable',
+    loadingDashboard: 'Loading your dashboard…',
+    qbtDown: 'qBittorrent is unreachable',
+    qbtDownText: 'The data shown may be out of date. The panel will reconnect automatically.',
+    tunnelDown: 'Protected connection temporarily down',
+    tunnelDownText:
+      'Transfers are paused by the kill-switch until the WARP tunnel is back (usually within seconds). The server’s address is never exposed.',
+    reception: 'Download',
+    downloadsInProgress: (n: number) => `${n} download${n === 1 ? '' : 's'} in progress`,
+    upload: 'Upload',
+    seedingCount: (n: number) => `${n} torrent${n === 1 ? '' : 's'} seeding`,
+    globalRatio: 'Global ratio',
+    ratio: 'Ratio',
+    totals: (up: string, down: string) => `${up} sent · ${down} received`,
+    storage: 'Storage',
+    free: (size: string) => `${size} free`,
+    ofQuota: (size: string) => `of ${size} quota`,
+    ofTotal: (size: string) => `of ${size} in total`,
+    storageUsage: 'Storage usage',
+  },
+});
+
+type Messages = (typeof messages)['fr'];
 
 /** Répartition des torrents : barre segmentée fine + liste nommée (étiquettes directes). */
 function ActivityPanel({ stats }: { stats: Stats | undefined }) {
+  const t = useMessages(messages);
   const counts = stats?.counts;
   const parts = [
-    { key: 'downloading', label: 'Téléchargement', value: counts?.downloading ?? 0, color: 'bg-dl' },
-    { key: 'seeding', label: 'Partage', value: counts?.seeding ?? 0, color: 'bg-ul' },
-    { key: 'completed', label: 'Terminés', value: counts?.completed ?? 0, color: 'bg-s3' },
+    { key: 'downloading', label: t.parts.downloading, value: counts?.downloading ?? 0, color: 'bg-dl' },
+    { key: 'seeding', label: t.parts.seeding, value: counts?.seeding ?? 0, color: 'bg-ul' },
+    { key: 'completed', label: t.parts.completed, value: counts?.completed ?? 0, color: 'bg-s3' },
     {
       key: 'waiting',
-      label: 'En attente',
+      label: t.parts.waiting,
       value: (counts?.paused ?? 0) + (counts?.queued ?? 0) + (counts?.checking ?? 0),
       color: 'bg-s4',
     },
@@ -59,14 +173,14 @@ function ActivityPanel({ stats }: { stats: Stats | undefined }) {
 
   return (
     <Panel
-      title="Activité"
-      description={counts ? plural(counts.total, 'torrent') : 'Chargement…'}
+      title={t.activity}
+      description={counts ? t.torrentCount(counts.total) : t.loading}
       action={
         <Link
           to="/torrents"
           className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
         >
-          Tout voir <ArrowRight className="size-3.5" />
+          {t.seeAll} <ArrowRight className="size-3.5" />
         </Link>
       }
     >
@@ -108,7 +222,7 @@ function ActivityPanel({ stats }: { stats: Stats | undefined }) {
           className="mt-5 flex items-center gap-2.5 rounded-xl border border-critical/25 bg-critical/8 px-3.5 py-2.5 text-sm text-ink transition-colors hover:bg-critical/12"
         >
           <CircleAlert className="size-4 shrink-0 text-critical" />
-          <span className="flex-1">{plural(counts!.error, 'torrent en erreur', 'torrents en erreur')}</span>
+          <span className="flex-1">{t.inError(counts!.error)}</span>
           <ArrowRight className="size-4 text-ink-3" />
         </Link>
       )}
@@ -117,6 +231,7 @@ function ActivityPanel({ stats }: { stats: Stats | undefined }) {
 }
 
 function RecentPanel() {
+  const m = useMessages(messages);
   const { data, isLoading } = useTorrents();
   const navigate = useNavigate();
   const { openAddTorrent } = useShell();
@@ -124,14 +239,14 @@ function RecentPanel() {
 
   return (
     <Panel
-      title="Ajouts récents"
+      title={m.recent}
       padded={false}
       action={
         <Link
           to="/torrents"
           className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-ink hover:underline"
         >
-          Tous les torrents <ArrowRight className="size-3.5" />
+          {m.allTorrents} <ArrowRight className="size-3.5" />
         </Link>
       }
     >
@@ -145,11 +260,11 @@ function RecentPanel() {
         <EmptyState
           className="py-10"
           icon={<ArrowDown />}
-          title="Aucun torrent pour l’instant"
-          description="Ajoutez un lien magnet ou déposez un fichier .torrent n’importe où sur la page."
+          title={m.noTorrents}
+          description={m.noTorrentsText}
           action={
             <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => openAddTorrent()}>
-              Ajouter un torrent
+              {m.addTorrent}
             </Button>
           }
         />
@@ -192,34 +307,37 @@ function RecentPanel() {
   );
 }
 
-const CONNECTION = {
-  connected: { label: 'Connecté', className: 'text-good' },
-  firewalled: { label: 'Derrière un pare-feu', className: 'text-warning' },
-  disconnected: { label: 'Déconnecté', className: 'text-critical' },
-} as Record<string, { label: string; className: string }>;
+const CONNECTION_TONE: Record<string, string> = {
+  connected: 'text-good',
+  firewalled: 'text-warning',
+  disconnected: 'text-critical',
+};
+
+function connectionView(t: Messages, stats: Stats | undefined, outboundOnly: boolean) {
+  const status = stats?.server?.connectionStatus ?? '';
+  if (outboundOnly) return { label: t.outboundOnly, className: 'text-ink-3' };
+  if (t.connection[status]) return { label: t.connection[status], className: CONNECTION_TONE[status] ?? '' };
+  return { label: stats?.connected ? t.unknown : t.unreachable, className: 'text-critical' };
+}
 
 function ServerPanel({ stats }: { stats: Stats | undefined }) {
+  const t = useMessages(messages);
   const queryClient = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const server = stats?.server;
   // Avec WARP, aucune connexion entrante n'est possible : « pare-feu » est alors normal.
   const outboundOnly = stats?.privacy.mode === 'warp' && server?.connectionStatus === 'firewalled';
-  const connection = outboundOnly
-    ? { label: 'Sortant uniquement', className: 'text-ink-3' }
-    : (CONNECTION[server?.connectionStatus ?? ''] ?? {
-        label: stats?.connected ? 'Inconnu' : 'Injoignable',
-        className: 'text-critical',
-      });
+  const connection = connectionView(t, stats, outboundOnly);
 
   const toggleAlt = async (enabled: boolean) => {
     setBusy(true);
     try {
       await api.setAltSpeed(enabled);
-      toast.success(enabled ? 'Vitesse réduite activée' : 'Vitesse normale rétablie');
+      toast.success(enabled ? t.altOn : t.altOff);
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats });
     } catch (error) {
-      toast.error('Action impossible', error instanceof ApiError ? error.message : undefined);
+      toast.error(t.actionFailed, error instanceof ApiError ? error.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -228,34 +346,29 @@ function ServerPanel({ stats }: { stats: Stats | undefined }) {
   const rows = [
     { label: 'qBittorrent', value: server?.appVersion ?? '—' },
     {
-      label: 'Réseau',
+      label: t.network,
       value: (
-        <span
-          className="inline-flex items-center gap-1.5"
-          title={
-            outboundOnly ? 'Normal avec WARP : les pairs ne peuvent pas initier de connexion vers vous' : undefined
-          }
-        >
+        <span className="inline-flex items-center gap-1.5" title={outboundOnly ? t.outboundHint : undefined}>
           <Wifi className={cn('size-3.5', connection.className)} aria-hidden />
           {connection.label}
         </span>
       ),
     },
-    { label: 'Nœuds DHT', value: formatCount(server?.dhtNodes ?? 0) },
-    { label: 'Pairs connectés', value: formatCount(server?.peers ?? 0) },
+    { label: t.dhtNodes, value: formatCount(server?.dhtNodes ?? 0) },
+    { label: t.connectedPeers, value: formatCount(server?.peers ?? 0) },
     {
-      label: 'Limites globales',
+      label: t.globalLimits,
       value: `↓ ${server?.dlLimit ? formatSpeed(server.dlLimit) : '∞'} · ↑ ${server?.ulLimit ? formatSpeed(server.ulLimit) : '∞'}`,
     },
   ];
 
   return (
     <Panel
-      title="Serveur"
-      description="État du moteur BitTorrent"
+      title={t.server}
+      description={t.serverText}
       action={
         <Link to="/settings/server" className={buttonClasses('ghost', 'sm')}>
-          <Server className="size-4" /> Réglages
+          <Server className="size-4" /> {t.settings}
         </Link>
       }
     >
@@ -276,8 +389,8 @@ function ServerPanel({ stats }: { stats: Stats | undefined }) {
               checked={server?.altSpeed ?? false}
               onChange={toggleAlt}
               disabled={busy || !stats?.connected}
-              label="Vitesse réduite"
-              description="Applique les limites alternatives."
+              label={t.altSpeed}
+              description={t.altSpeedText}
             />
           </div>
         </div>
@@ -287,32 +400,29 @@ function ServerPanel({ stats }: { stats: Stats | undefined }) {
 }
 
 function SpacePanel({ stats }: { stats: Stats | undefined }) {
+  const t = useMessages(messages);
   const usage = stats?.usage;
   return (
-    <Panel title="Votre espace" description="Stockage et activité de votre compte">
+    <Panel title={t.yourSpace} description={t.yourSpaceText}>
       <div className="space-y-5">
         <div>
           <div className="mb-2 flex items-baseline justify-between text-sm">
-            <span className="text-ink-3">Espace utilisé</span>
+            <span className="text-ink-3">{t.used}</span>
             <span className="font-medium tabular-nums text-ink">
               {formatBytes(usage?.bytes ?? 0)}
               {usage?.quotaBytes ? <span className="text-ink-3"> / {formatBytes(usage.quotaBytes)}</span> : null}
             </span>
           </div>
-          <Meter
-            value={usage?.quotaBytes ? usage.bytes / usage.quotaBytes : 0}
-            tone="severity"
-            label="Espace utilisé"
-          />
-          {!usage?.quotaBytes && <p className="mt-2 text-xs text-ink-3">Aucun quota n’est appliqué à votre compte.</p>}
+          <Meter value={usage?.quotaBytes ? usage.bytes / usage.quotaBytes : 0} tone="severity" label={t.used} />
+          {!usage?.quotaBytes && <p className="mt-2 text-xs text-ink-3">{t.noQuota}</p>}
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl border border-line bg-surface-2/50 p-3.5">
-            <p className="text-xs text-ink-3">Torrents</p>
+            <p className="text-xs text-ink-3">{t.torrents}</p>
             <p className="mt-1 text-lg font-semibold text-ink">{formatCount(usage?.torrents ?? 0)}</p>
           </div>
           <div className="rounded-xl border border-line bg-surface-2/50 p-3.5">
-            <p className="text-xs text-ink-3">Actifs</p>
+            <p className="text-xs text-ink-3">{t.active}</p>
             <p className="mt-1 text-lg font-semibold text-ink">{formatCount(stats?.counts.active ?? 0)}</p>
           </div>
         </div>
@@ -323,6 +433,7 @@ function SpacePanel({ stats }: { stats: Stats | undefined }) {
 
 export function DashboardPage() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
   const { data: stats, isLoading } = useStats();
   const { openAddTorrent } = useShell();
   const isAdmin = me?.user.role === 'admin';
@@ -334,29 +445,27 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`${greeting()}, ${me?.user.username ?? ''}`}
+        title={`${t.greeting(new Date().getHours())}, ${me?.user.username ?? ''}`}
         description={
           stats ? (
             <span className="inline-flex items-center gap-2">
               <span className={cn('size-2 rounded-full', stats.connected ? 'bg-good' : 'bg-critical')} aria-hidden />
-              {stats.connected
-                ? `${plural(stats.counts.active, 'transfert actif', 'transferts actifs')} en ce moment`
-                : 'Le moteur BitTorrent est injoignable'}
+              {stats.connected ? t.activeNow(stats.counts.active) : t.engineDown}
             </span>
           ) : (
-            'Chargement de votre tableau de bord…'
+            t.loadingDashboard
           )
         }
         actions={
           <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => openAddTorrent()}>
-            Ajouter un torrent
+            {t.addTorrent}
           </Button>
         }
       />
 
       {stats && !stats.connected && (
-        <Banner tone="critical" title="qBittorrent est injoignable" className="mb-6">
-          Les données affichées peuvent être obsolètes. Le panneau se reconnectera automatiquement.
+        <Banner tone="critical" title={t.qbtDown} className="mb-6">
+          {t.qbtDownText}
           {isAdmin && stats.server?.lastError && (
             <span className="mt-1 block font-mono text-xs">{stats.server.lastError}</span>
           )}
@@ -364,9 +473,8 @@ export function DashboardPage() {
       )}
 
       {stats?.privacy.state === 'down' && (
-        <Banner tone="warning" title="Connexion protégée momentanément coupée" className="mb-6">
-          Les transferts sont suspendus par le coupe-circuit jusqu’au retour du tunnel WARP (généralement en quelques
-          secondes). L’adresse du serveur n’est jamais exposée.
+        <Banner tone="warning" title={t.tunnelDown} className="mb-6">
+          {t.tunnelDownText}
         </Banner>
       )}
 
@@ -376,34 +484,32 @@ export function DashboardPage() {
         ) : (
           <>
             <StatTile
-              label="Réception"
+              label={t.reception}
               value={formatSpeed(stats?.speeds.dl ?? 0)}
-              detail={plural(stats?.counts.downloading ?? 0, 'téléchargement en cours', 'téléchargements en cours')}
+              detail={t.downloadsInProgress(stats?.counts.downloading ?? 0)}
               icon={<ArrowDown />}
               iconClassName="bg-dl/10 text-dl ring-dl/20"
             />
             <StatTile
-              label="Envoi"
+              label={t.upload}
               value={formatSpeed(stats?.speeds.ul ?? 0)}
-              detail={plural(stats?.counts.seeding ?? 0, 'torrent en partage', 'torrents en partage')}
+              detail={t.seedingCount(stats?.counts.seeding ?? 0)}
               icon={<ArrowUp />}
               iconClassName="bg-ul/10 text-ul ring-ul/20"
             />
             <StatTile
-              label={isAdmin ? 'Ratio global' : 'Ratio'}
+              label={isAdmin ? t.globalRatio : t.ratio}
               value={formatRatio(stats?.totals.ratio ?? 0)}
-              detail={`${formatBytes(stats?.totals.uploaded ?? 0)} envoyés · ${formatBytes(stats?.totals.downloaded ?? 0)} reçus`}
+              detail={t.totals(formatBytes(stats?.totals.uploaded ?? 0), formatBytes(stats?.totals.downloaded ?? 0))}
               icon={<Repeat />}
               iconClassName="bg-brand-soft text-brand-ink ring-brand/20"
             />
             <StatTile
-              label="Stockage"
-              value={quota ? formatBytes(stats?.usage.bytes ?? 0) : `${formatBytes(stats?.disk.free ?? 0)} libres`}
-              detail={
-                quota ? `sur ${formatBytes(quota)} de quota` : `sur ${formatBytes(stats?.disk.total ?? 0)} au total`
-              }
+              label={t.storage}
+              value={quota ? formatBytes(stats?.usage.bytes ?? 0) : t.free(formatBytes(stats?.disk.free ?? 0))}
+              detail={quota ? t.ofQuota(formatBytes(quota)) : t.ofTotal(formatBytes(stats?.disk.total ?? 0))}
               icon={<HardDrive />}
-              footer={<Meter value={storageRatio} tone="severity" size="sm" label="Occupation du stockage" />}
+              footer={<Meter value={storageRatio} tone="severity" size="sm" label={t.storageUsage} />}
             />
           </>
         )}

@@ -7,10 +7,115 @@ import { Field, Input, Select, Switch } from '../../components/ui/form.tsx';
 import { Panel } from '../../components/ui/panel.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError, api } from '../../lib/api.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useStats } from '../../lib/queries.ts';
 import type { TorrentSettings } from '../../lib/types.ts';
 
 type Draft = Partial<TorrentSettings>;
+
+const messages = defineMessages({
+  fr: {
+    speedHint: 'En Ko/s · 0 = illimité',
+    speedUnit: 'Ko/s',
+    saved: 'Réglages enregistrés',
+    saveFailed: 'Enregistrement impossible',
+    unavailable: 'Réglages indisponibles',
+    qbtUnreachable: 'qBittorrent est injoignable.',
+    engine: 'Moteur BitTorrent',
+    version: 'Version',
+    webApi: 'API Web',
+    listenPort: 'Port d’écoute',
+    dhtNodes: 'Nœuds DHT',
+    speedLimits: 'Limites de vitesse',
+    speedLimitsText: 'Plafonds globaux, et limites alternatives du « mode tortue ».',
+    dl: 'Réception',
+    ul: 'Envoi',
+    altDl: 'Réception (vitesse réduite)',
+    altUl: 'Envoi (vitesse réduite)',
+    queue: 'File d’attente',
+    queueText: 'Nombre de torrents actifs simultanément (−1 = illimité).',
+    enableQueue: 'Activer la file d’attente',
+    enableQueueText: 'Les torrents au-delà des limites patientent dans la file.',
+    activeDownloads: 'Téléchargements actifs',
+    activeUploads: 'Envois actifs',
+    activeTorrents: 'Torrents actifs',
+    seeding: 'Partage',
+    seedingText: 'Objectifs atteints, que faire des torrents terminés ?',
+    maxRatio: 'Ratio maximal',
+    ratio: 'Ratio',
+    maxSeedingTime: 'Durée de partage maximale',
+    duration: 'Durée (minutes)',
+    limitAction: 'Action une fois la limite atteinte',
+    actPause: 'Mettre en pause',
+    actRemove: 'Retirer le torrent',
+    actRemoveFiles: 'Retirer le torrent et ses fichiers',
+    actSuperSeed: 'Activer le super-seeding',
+    privacy: 'Confidentialité',
+    privacyText: 'Découverte de pairs et chiffrement du protocole.',
+    dhtText: 'Trouver des pairs sans tracker (nécessaire pour les liens magnet).',
+    pex: 'Échange de pairs (PeX)',
+    lsd: 'Découverte locale (LSD)',
+    lsdText: 'Inutile sur un serveur distant.',
+    anonymous: 'Mode anonyme',
+    anonymousText: 'Masque l’identité du client auprès des pairs et des trackers.',
+    encryption: 'Chiffrement',
+    encPrefer: 'Préférer le chiffrement',
+    encForce: 'Forcer le chiffrement',
+    encDisable: 'Désactiver le chiffrement',
+    unsaved: (n: number) => `${n} modification(s) non enregistrée(s)`,
+  },
+  en: {
+    speedHint: 'In KB/s · 0 = unlimited',
+    speedUnit: 'KB/s',
+    saved: 'Settings saved',
+    saveFailed: 'Could not save',
+    unavailable: 'Settings unavailable',
+    qbtUnreachable: 'qBittorrent is unreachable.',
+    engine: 'BitTorrent engine',
+    version: 'Version',
+    webApi: 'Web API',
+    listenPort: 'Listening port',
+    dhtNodes: 'DHT nodes',
+    speedLimits: 'Speed limits',
+    speedLimitsText: 'Global caps, and the alternative “turtle mode” limits.',
+    dl: 'Download',
+    ul: 'Upload',
+    altDl: 'Download (reduced speed)',
+    altUl: 'Upload (reduced speed)',
+    queue: 'Queue',
+    queueText: 'Number of torrents active at the same time (−1 = unlimited).',
+    enableQueue: 'Enable queueing',
+    enableQueueText: 'Torrents beyond the limits wait in the queue.',
+    activeDownloads: 'Active downloads',
+    activeUploads: 'Active uploads',
+    activeTorrents: 'Active torrents',
+    seeding: 'Seeding',
+    seedingText: 'Once the goals are reached, what to do with completed torrents?',
+    maxRatio: 'Maximum ratio',
+    ratio: 'Ratio',
+    maxSeedingTime: 'Maximum seeding time',
+    duration: 'Duration (minutes)',
+    limitAction: 'Action once the limit is reached',
+    actPause: 'Pause',
+    actRemove: 'Remove the torrent',
+    actRemoveFiles: 'Remove the torrent and its files',
+    actSuperSeed: 'Enable super-seeding',
+    privacy: 'Privacy',
+    privacyText: 'Peer discovery and protocol encryption.',
+    dhtText: 'Find peers without a tracker (required for magnet links).',
+    pex: 'Peer exchange (PeX)',
+    lsd: 'Local discovery (LSD)',
+    lsdText: 'Useless on a remote server.',
+    anonymous: 'Anonymous mode',
+    anonymousText: 'Hides the client’s identity from peers and trackers.',
+    encryption: 'Encryption',
+    encPrefer: 'Prefer encryption',
+    encForce: 'Require encryption',
+    encDisable: 'Disable encryption',
+    unsaved: (n: number) => `${n} unsaved change${n === 1 ? '' : 's'}`,
+  },
+});
 
 /** Les limites sont saisies en Ko/s (0 = illimité) et stockées en octets/s. */
 const toKiB = (bytes: number | undefined) => (bytes ? String(Math.round(bytes / 1024)) : '0');
@@ -51,10 +156,11 @@ function SpeedField({
   value: number | undefined;
   onChange: (bytes: number) => void;
 }) {
+  const t = useMessages(messages);
   const [text, setText] = useState(toKiB(value));
   useEffect(() => setText(toKiB(value)), [value]);
   return (
-    <Field label={label} hint="En Ko/s · 0 = illimité">
+    <Field label={label} hint={t.speedHint}>
       {(id, describedBy) => (
         <Input
           id={id}
@@ -66,7 +172,7 @@ function SpeedField({
             setText(clean);
             onChange(fromKiB(clean));
           }}
-          suffix={<span className="pr-2 text-xs text-ink-3">Ko/s</span>}
+          suffix={<span className="pr-2 text-xs text-ink-3">{t.speedUnit}</span>}
         />
       )}
     </Field>
@@ -103,6 +209,8 @@ function NumberField({
 }
 
 export function ServerPage() {
+  const t = useMessages(messages);
+  const c = useMessages(commonMessages);
   const queryClient = useQueryClient();
   const toast = useToast();
   const { data: stats } = useStats();
@@ -129,11 +237,11 @@ export function ServerPage() {
     setBusy(true);
     try {
       await api.updateTorrentSettings(changes);
-      toast.success('Réglages enregistrés');
+      toast.success(t.saved);
       await queryClient.invalidateQueries({ queryKey: queryKeys.settings });
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats });
     } catch (err) {
-      toast.error('Enregistrement impossible', err instanceof ApiError ? err.message : undefined);
+      toast.error(t.saveFailed, err instanceof ApiError ? err.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -141,8 +249,8 @@ export function ServerPage() {
 
   if (error)
     return (
-      <Banner tone="critical" title="Réglages indisponibles">
-        {error instanceof ApiError ? error.message : 'qBittorrent est injoignable.'}
+      <Banner tone="critical" title={t.unavailable}>
+        {error instanceof ApiError ? error.message : t.qbtUnreachable}
       </Banner>
     );
   if (isLoading || !data) {
@@ -157,13 +265,13 @@ export function ServerPage() {
 
   return (
     <div className="space-y-6 pb-20">
-      <Panel title="Moteur BitTorrent">
+      <Panel title={t.engine}>
         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
           {[
-            ['Version', stats?.server?.appVersion ?? '—'],
-            ['API Web', stats?.server?.apiVersion ?? '—'],
-            ['Port d’écoute', data.listenPort ?? '—'],
-            ['Nœuds DHT', stats?.server?.dhtNodes ?? 0],
+            [t.version, stats?.server?.appVersion ?? '—'],
+            [t.webApi, stats?.server?.apiVersion ?? '—'],
+            [t.listenPort, data.listenPort ?? '—'],
+            [t.dhtNodes, stats?.server?.dhtNodes ?? 0],
           ].map(([label, value]) => (
             <div key={label as string}>
               <dt className="text-xs text-ink-3">{label}</dt>
@@ -173,53 +281,37 @@ export function ServerPage() {
         </dl>
       </Panel>
 
-      <Section
-        icon={<Gauge />}
-        title="Limites de vitesse"
-        description="Plafonds globaux, et limites alternatives du « mode tortue »."
-      >
+      <Section icon={<Gauge />} title={t.speedLimits} description={t.speedLimitsText}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <SpeedField label="Réception" value={draft.dl_limit} onChange={(v) => set('dl_limit', v)} />
-          <SpeedField label="Envoi" value={draft.up_limit} onChange={(v) => set('up_limit', v)} />
-          <SpeedField
-            label="Réception (vitesse réduite)"
-            value={draft.alt_dl_limit}
-            onChange={(v) => set('alt_dl_limit', v)}
-          />
-          <SpeedField
-            label="Envoi (vitesse réduite)"
-            value={draft.alt_up_limit}
-            onChange={(v) => set('alt_up_limit', v)}
-          />
+          <SpeedField label={t.dl} value={draft.dl_limit} onChange={(v) => set('dl_limit', v)} />
+          <SpeedField label={t.ul} value={draft.up_limit} onChange={(v) => set('up_limit', v)} />
+          <SpeedField label={t.altDl} value={draft.alt_dl_limit} onChange={(v) => set('alt_dl_limit', v)} />
+          <SpeedField label={t.altUl} value={draft.alt_up_limit} onChange={(v) => set('alt_up_limit', v)} />
         </div>
       </Section>
 
-      <Section
-        icon={<ListOrdered />}
-        title="File d’attente"
-        description="Nombre de torrents actifs simultanément (−1 = illimité)."
-      >
+      <Section icon={<ListOrdered />} title={t.queue} description={t.queueText}>
         <div className="space-y-5">
           <Switch
             checked={draft.queueing_enabled ?? false}
             onChange={(v) => set('queueing_enabled', v)}
-            label="Activer la file d’attente"
-            description="Les torrents au-delà des limites patientent dans la file."
+            label={t.enableQueue}
+            description={t.enableQueueText}
           />
           {draft.queueing_enabled && (
             <div className="grid gap-4 sm:grid-cols-3">
               <NumberField
-                label="Téléchargements actifs"
+                label={t.activeDownloads}
                 value={draft.max_active_downloads}
                 onChange={(v) => set('max_active_downloads', v)}
               />
               <NumberField
-                label="Envois actifs"
+                label={t.activeUploads}
                 value={draft.max_active_uploads}
                 onChange={(v) => set('max_active_uploads', v)}
               />
               <NumberField
-                label="Torrents actifs"
+                label={t.activeTorrents}
                 value={draft.max_active_torrents}
                 onChange={(v) => set('max_active_torrents', v)}
               />
@@ -228,70 +320,60 @@ export function ServerPage() {
         </div>
       </Section>
 
-      <Section icon={<Sprout />} title="Partage" description="Objectifs atteints, que faire des torrents terminés ?">
+      <Section icon={<Sprout />} title={t.seeding} description={t.seedingText}>
         <div className="space-y-5">
           <div className="grid items-end gap-4 sm:grid-cols-2">
             <Switch
               checked={draft.max_ratio_enabled ?? false}
               onChange={(v) => set('max_ratio_enabled', v)}
-              label="Ratio maximal"
+              label={t.maxRatio}
             />
-            <NumberField label="Ratio" value={draft.max_ratio} step={0.1} onChange={(v) => set('max_ratio', v)} />
+            <NumberField label={t.ratio} value={draft.max_ratio} step={0.1} onChange={(v) => set('max_ratio', v)} />
             <Switch
               checked={draft.max_seeding_time_enabled ?? false}
               onChange={(v) => set('max_seeding_time_enabled', v)}
-              label="Durée de partage maximale"
+              label={t.maxSeedingTime}
             />
             <NumberField
-              label="Durée (minutes)"
+              label={t.duration}
               value={draft.max_seeding_time}
               onChange={(v) => set('max_seeding_time', v)}
             />
           </div>
-          <Field label="Action une fois la limite atteinte">
+          <Field label={t.limitAction}>
             {(id) => (
               <Select
                 id={id}
                 value={draft.max_ratio_act ?? 0}
                 onChange={(e) => set('max_ratio_act', Number(e.target.value))}
               >
-                <option value={0}>Mettre en pause</option>
-                <option value={1}>Retirer le torrent</option>
-                <option value={3}>Retirer le torrent et ses fichiers</option>
-                <option value={2}>Activer le super-seeding</option>
+                <option value={0}>{t.actPause}</option>
+                <option value={1}>{t.actRemove}</option>
+                <option value={3}>{t.actRemoveFiles}</option>
+                <option value={2}>{t.actSuperSeed}</option>
               </Select>
             )}
           </Field>
         </div>
       </Section>
 
-      <Section icon={<Lock />} title="Confidentialité" description="Découverte de pairs et chiffrement du protocole.">
+      <Section icon={<Lock />} title={t.privacy} description={t.privacyText}>
         <div className="space-y-5">
-          <Switch
-            checked={draft.dht ?? false}
-            onChange={(v) => set('dht', v)}
-            label="DHT"
-            description="Trouver des pairs sans tracker (nécessaire pour les liens magnet)."
-          />
-          <Switch checked={draft.pex ?? false} onChange={(v) => set('pex', v)} label="Échange de pairs (PeX)" />
-          <Switch
-            checked={draft.lsd ?? false}
-            onChange={(v) => set('lsd', v)}
-            label="Découverte locale (LSD)"
-            description="Inutile sur un serveur distant."
-          />
+          <Switch checked={draft.dht ?? false} onChange={(v) => set('dht', v)} label="DHT" description={t.dhtText} />
+          <Switch checked={draft.pex ?? false} onChange={(v) => set('pex', v)} label={t.pex} />
+          <Switch checked={draft.lsd ?? false} onChange={(v) => set('lsd', v)} label={t.lsd} description={t.lsdText} />
           <Switch
             checked={draft.anonymous_mode ?? false}
             onChange={(v) => set('anonymous_mode', v)}
-            label="Mode anonyme"
-            description="Masque l’identité du client auprès des pairs et des trackers."
+            label={t.anonymous}
+            description={t.anonymousText}
           />
-          <Field label="Chiffrement">
+          <Field label={t.encryption}>
             {(id) => (
               <Select id={id} value={draft.encryption ?? 0} onChange={(e) => set('encryption', Number(e.target.value))}>
-                <option value={0}>Préférer le chiffrement</option>
-                <option value={1}>Forcer le chiffrement</option>
-                <option value={2}>Désactiver le chiffrement</option>
+                <option value={0}>{t.encPrefer}</option>
+                <option value={1}>{t.encForce}</option>
+                <option value={2}>{t.encDisable}</option>
               </Select>
             )}
           </Field>
@@ -302,14 +384,12 @@ export function ServerPage() {
         className={`fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 backdrop-blur-xl transition-transform duration-300 lg:left-[264px] ${dirty ? 'translate-y-0' : 'translate-y-full'}`}
       >
         <div className="mx-auto flex max-w-7xl items-center justify-end gap-3 px-4 py-3 sm:px-6 lg:px-10">
-          <span className="mr-auto text-sm text-ink-3">
-            {Object.keys(changes).length} modification(s) non enregistrée(s)
-          </span>
+          <span className="mr-auto text-sm text-ink-3">{t.unsaved(Object.keys(changes).length)}</span>
           <Button variant="ghost" onClick={() => setDraft(data.settings)} disabled={busy}>
-            Annuler
+            {c.cancel}
           </Button>
           <Button variant="primary" onClick={save} loading={busy} icon={<Save className="size-4" />}>
-            Enregistrer
+            {c.save}
           </Button>
         </div>
       </div>

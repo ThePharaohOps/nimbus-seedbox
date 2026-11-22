@@ -10,6 +10,8 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { cn } from '../../lib/cn.ts';
+import { useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 
 const fieldBase =
   'w-full rounded-xl border border-line-strong bg-surface text-sm text-ink shadow-card outline-none transition-[border-color,box-shadow] placeholder:text-ink-3 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-critical aria-[invalid=true]:focus:ring-critical/15';
@@ -41,6 +43,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
 export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type' | 'suffix'>>(
   function PasswordInput(props, ref) {
+    const c = useMessages(commonMessages);
     const [visible, setVisible] = useState(false);
     return (
       <Input
@@ -54,8 +57,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputProps, 'type
             type="button"
             onClick={() => setVisible((v) => !v)}
             className="flex size-8 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
-            aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-            title={visible ? 'Masquer' : 'Afficher'}
+            aria-label={visible ? c.hidePassword : c.showPassword}
+            title={visible ? c.hide : c.show}
           >
             {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           </button>

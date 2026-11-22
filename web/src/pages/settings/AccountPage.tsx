@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { LanguageSwitch } from '../../components/LanguageSwitch.tsx';
 import { Avatar } from '../../components/layout/AppShell.tsx';
 import { PasswordStrength } from '../../components/PasswordFields.tsx';
 import { Button } from '../../components/ui/button.tsx';
@@ -10,10 +11,55 @@ import { Panel } from '../../components/ui/panel.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatBytes, formatDate } from '../../lib/format.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useMe } from '../../lib/queries.ts';
+
+const messages = defineMessages({
+  fr: {
+    mismatch: 'Les deux nouveaux mots de passe ne correspondent pas.',
+    changed: 'Mot de passe modifié',
+    changedText: 'Vos autres sessions ont été déconnectées.',
+    failed: 'Modification impossible',
+    twoFactorOn: '2FA active',
+    memberSince: (date: string) => `Membre depuis le ${date}`,
+    lastLogin: (date: string) => ` · dernière connexion le ${date}`,
+    quota: 'Quota de stockage',
+    language: 'Langue de l’interface',
+    languageText: 'Le choix est mémorisé dans ce navigateur.',
+    password: 'Mot de passe',
+    passwordText: 'Utilisez une phrase de passe longue et unique. Les autres appareils seront déconnectés.',
+    current: 'Mot de passe actuel',
+    newPassword: 'Nouveau mot de passe',
+    confirmation: 'Confirmation',
+    noMatch: 'Les mots de passe ne correspondent pas',
+    update: 'Mettre à jour',
+  },
+  en: {
+    mismatch: 'The two new passwords do not match.',
+    changed: 'Password changed',
+    changedText: 'Your other sessions have been signed out.',
+    failed: 'Could not change the password',
+    twoFactorOn: '2FA enabled',
+    memberSince: (date: string) => `Member since ${date}`,
+    lastLogin: (date: string) => ` · last sign-in on ${date}`,
+    quota: 'Storage quota',
+    language: 'Interface language',
+    languageText: 'Your choice is remembered in this browser.',
+    password: 'Password',
+    passwordText: 'Use a long, unique passphrase. Other devices will be signed out.',
+    current: 'Current password',
+    newPassword: 'New password',
+    confirmation: 'Confirm password',
+    noMatch: 'The passwords do not match',
+    update: 'Update',
+  },
+});
 
 export function AccountPage() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
+  const c = useMessages(commonMessages);
   const queryClient = useQueryClient();
   const toast = useToast();
   const [current, setCurrent] = useState('');
@@ -27,17 +73,17 @@ export function AccountPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (next !== confirm) return setError('Les deux nouveaux mots de passe ne correspondent pas.');
+    if (next !== confirm) return setError(t.mismatch);
     setBusy(true);
     try {
       await api.changePassword(current, next);
       setCurrent('');
       setNext('');
       setConfirm('');
-      toast.success('Mot de passe modifié', 'Vos autres sessions ont été déconnectées.');
+      toast.success(t.changed, t.changedText);
       void queryClient.invalidateQueries({ queryKey: queryKeys.sessions });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Modification impossible');
+      setError(err instanceof ApiError ? err.message : t.failed);
     } finally {
       setBusy(false);
     }
@@ -52,29 +98,32 @@ export function AccountPage() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold text-ink">{user.username}</h2>
               <Badge tone={user.role === 'admin' ? 'brand' : 'neutral'}>
-                {user.role === 'admin' ? 'Administrateur' : 'Utilisateur'}
+                {user.role === 'admin' ? c.admin : c.user}
               </Badge>
-              {user.twoFactorEnabled && <Badge tone="good">2FA active</Badge>}
+              {user.twoFactorEnabled && <Badge tone="good">{t.twoFactorOn}</Badge>}
             </div>
             <p className="mt-1 text-sm text-ink-3">
-              Membre depuis le {formatDate(user.createdAt)}
-              {user.lastLoginAt && ` · dernière connexion le ${formatDate(user.lastLoginAt)}`}
+              {t.memberSince(formatDate(user.createdAt))}
+              {user.lastLoginAt && t.lastLogin(formatDate(user.lastLoginAt))}
             </p>
           </div>
           <div className="rounded-xl border border-line bg-surface-2/50 px-4 py-3 text-sm">
-            <p className="text-xs text-ink-3">Quota de stockage</p>
-            <p className="mt-0.5 font-medium text-ink">{user.quotaBytes ? formatBytes(user.quotaBytes) : 'Illimité'}</p>
+            <p className="text-xs text-ink-3">{t.quota}</p>
+            <p className="mt-0.5 font-medium text-ink">
+              {user.quotaBytes ? formatBytes(user.quotaBytes) : c.unlimited}
+            </p>
           </div>
         </div>
       </Panel>
 
-      <Panel
-        title="Mot de passe"
-        description="Utilisez une phrase de passe longue et unique. Les autres appareils seront déconnectés."
-      >
+      <Panel title={t.language} description={t.languageText}>
+        <LanguageSwitch />
+      </Panel>
+
+      <Panel title={t.password} description={t.passwordText}>
         <form onSubmit={submit} className="max-w-md space-y-4" noValidate>
           {error && <Banner tone="critical">{error}</Banner>}
-          <Field label="Mot de passe actuel">
+          <Field label={t.current}>
             {(id) => (
               <PasswordInput
                 id={id}
@@ -84,7 +133,7 @@ export function AccountPage() {
               />
             )}
           </Field>
-          <Field label="Nouveau mot de passe">
+          <Field label={t.newPassword}>
             {(id) => (
               <div className="space-y-2">
                 <PasswordInput
@@ -97,10 +146,7 @@ export function AccountPage() {
               </div>
             )}
           </Field>
-          <Field
-            label="Confirmation"
-            error={confirm && next !== confirm ? 'Les mots de passe ne correspondent pas' : null}
-          >
+          <Field label={t.confirmation} error={confirm && next !== confirm ? t.noMatch : null}>
             {(id, describedBy) => (
               <PasswordInput
                 id={id}
@@ -119,7 +165,7 @@ export function AccountPage() {
             disabled={!current || next.length < 10 || next !== confirm}
             icon={<KeyRound className="size-4" />}
           >
-            Mettre à jour
+            {t.update}
           </Button>
         </form>
       </Panel>

@@ -2,6 +2,7 @@ import { ChartLine, Table2 } from 'lucide-react';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { cn } from '../lib/cn.ts';
 import { formatSpeed, formatSpeedTick, formatTime } from '../lib/format.ts';
+import { defineMessages, useMessages } from '../lib/i18n.tsx';
 import type { SpeedSample } from '../lib/types.ts';
 import { IconButton } from './ui/button.tsx';
 
@@ -11,9 +12,46 @@ const AXIS_BAND = 28;
 const PAD = { top: 10, right: 16, left: 72 };
 
 const SERIES = [
-  { key: 'dl' as const, label: 'Réception', stroke: 'var(--series-dl)' },
-  { key: 'ul' as const, label: 'Envoi', stroke: 'var(--series-ul)' },
+  { key: 'dl' as const, stroke: 'var(--series-dl)' },
+  { key: 'ul' as const, stroke: 'var(--series-ul)' },
 ];
+
+const messages = defineMessages({
+  fr: {
+    series: { dl: 'Réception', ul: 'Envoi' },
+    caption: 'Débits moyens par minute',
+    minute: 'Minute',
+    dlAvg: 'Réception (moy.)',
+    ulAvg: 'Envoi (moy.)',
+    noData: 'Aucune mesure pour le moment',
+    title: 'Débits',
+    window: '15 dernières minutes',
+    legend: 'Légende',
+    showTable: 'Afficher sous forme de tableau',
+    showChart: 'Afficher le graphique',
+    chart: 'graphique',
+    chartLabel: (dl: string, ul: string) =>
+      `Graphique des débits. Réception actuelle ${dl}, envoi actuel ${ul}. Flèches gauche et droite pour parcourir les mesures.`,
+    waiting: 'En attente des premières mesures…',
+  },
+  en: {
+    series: { dl: 'Download', ul: 'Upload' },
+    caption: 'Average transfer rates per minute',
+    minute: 'Minute',
+    dlAvg: 'Download (avg.)',
+    ulAvg: 'Upload (avg.)',
+    noData: 'No measurements yet',
+    title: 'Transfer rates',
+    window: 'Last 15 minutes',
+    legend: 'Legend',
+    showTable: 'Show as a table',
+    showChart: 'Show the chart',
+    chart: 'chart',
+    chartLabel: (dl: string, ul: string) =>
+      `Transfer rate chart. Current download ${dl}, current upload ${ul}. Use the left and right arrows to browse measurements.`,
+    waiting: 'Waiting for the first measurements…',
+  },
+});
 
 /** Échelle « propre » en unités binaires : 0, 256 Ko/s, 512 Ko/s… ou 0, 2 Mo/s, 4 Mo/s… */
 function niceScale(max: number): { top: number; ticks: number[] } {
@@ -43,6 +81,7 @@ function nearestIndex(samples: SpeedSample[], t: number): number {
 }
 
 function SpeedTable({ samples }: { samples: SpeedSample[] }) {
+  const t = useMessages(messages);
   const rows = useMemo(() => {
     const buckets = new Map<number, { dl: number; ul: number; n: number }>();
     for (const s of samples) {
@@ -59,12 +98,12 @@ function SpeedTable({ samples }: { samples: SpeedSample[] }) {
   return (
     <div className="max-h-[248px] overflow-y-auto rounded-xl border border-line">
       <table className="w-full text-sm">
-        <caption className="sr-only">Débits moyens par minute</caption>
+        <caption className="sr-only">{t.caption}</caption>
         <thead className="sticky top-0 bg-surface-2 text-left text-xs text-ink-3">
           <tr>
-            <th className="px-4 py-2 font-medium">Minute</th>
-            <th className="px-4 py-2 text-right font-medium">Réception (moy.)</th>
-            <th className="px-4 py-2 text-right font-medium">Envoi (moy.)</th>
+            <th className="px-4 py-2 font-medium">{t.minute}</th>
+            <th className="px-4 py-2 text-right font-medium">{t.dlAvg}</th>
+            <th className="px-4 py-2 text-right font-medium">{t.ulAvg}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -78,7 +117,7 @@ function SpeedTable({ samples }: { samples: SpeedSample[] }) {
           {rows.length === 0 && (
             <tr>
               <td colSpan={3} className="px-4 py-6 text-center text-ink-3">
-                Aucune mesure pour le moment
+                {t.noData}
               </td>
             </tr>
           )}
@@ -89,6 +128,7 @@ function SpeedTable({ samples }: { samples: SpeedSample[] }) {
 }
 
 export function SpeedChart({ samples, current }: { samples: SpeedSample[]; current: { dl: number; ul: number } }) {
+  const t = useMessages(messages);
   const id = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -179,21 +219,21 @@ export function SpeedChart({ samples, current }: { samples: SpeedSample[]; curre
     <div>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold text-ink">Débits</h2>
-          <p className="text-[13px] text-ink-3">15 dernières minutes</p>
+          <h2 className="text-[15px] font-semibold text-ink">{t.title}</h2>
+          <p className="text-[13px] text-ink-3">{t.window}</p>
         </div>
         <div className="flex items-center gap-4">
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1" aria-label="Légende">
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-1" aria-label={t.legend}>
             {SERIES.map((s) => (
               <li key={s.key} className="flex items-center gap-2 text-[13px]">
                 <span className="h-0.5 w-4 rounded-full" style={{ background: s.stroke }} aria-hidden />
-                <span className="text-ink-3">{s.label}</span>
+                <span className="text-ink-3">{t.series[s.key]}</span>
                 <span className="font-semibold tabular-nums text-ink">{formatSpeed(current[s.key])}</span>
               </li>
             ))}
           </ul>
           <IconButton
-            label={view === 'chart' ? 'Afficher sous forme de tableau' : 'Afficher le graphique'}
+            label={view === 'chart' ? t.showTable : t.showChart}
             size="sm"
             onClick={() => setView((v) => (v === 'chart' ? 'table' : 'chart'))}
           >
@@ -211,8 +251,8 @@ export function SpeedChart({ samples, current }: { samples: SpeedSample[]; curre
           style={{ height: PAD.top + PLOT_HEIGHT + AXIS_BAND }}
           tabIndex={0}
           role="group"
-          aria-roledescription="graphique"
-          aria-label={`Graphique des débits. Réception actuelle ${formatSpeed(current.dl)}, envoi actuel ${formatSpeed(current.ul)}. Flèches gauche et droite pour parcourir les mesures.`}
+          aria-roledescription={t.chart}
+          aria-label={t.chartLabel(formatSpeed(current.dl), formatSpeed(current.ul))}
           onKeyDown={onKeyDown}
           onFocus={() => visible.length && setHover(visible.length - 1)}
           onBlur={() => setHover(null)}
@@ -322,7 +362,7 @@ export function SpeedChart({ samples, current }: { samples: SpeedSample[]; curre
 
           {visible.length === 0 && width > 0 && (
             <div className="pointer-events-none absolute inset-x-0 top-1/3 text-center text-sm text-ink-3">
-              En attente des premières mesures…
+              {t.waiting}
             </div>
           )}
 
@@ -339,7 +379,7 @@ export function SpeedChart({ samples, current }: { samples: SpeedSample[]; curre
                 <p key={s.key} className="flex items-center gap-2 text-[13px]">
                   <span className="h-0.5 w-3 rounded-full" style={{ background: s.stroke }} aria-hidden />
                   <span className="font-semibold tabular-nums text-ink">{formatSpeed(hovered[s.key])}</span>
-                  <span className="text-ink-3">{s.label}</span>
+                  <span className="text-ink-3">{t.series[s.key]}</span>
                 </p>
               ))}
             </div>

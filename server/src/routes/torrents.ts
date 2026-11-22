@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { HttpError, badRequest, conflict, notFound, parse } from '../errors.ts';
+import { requestLang, translate } from '../lib/i18n.ts';
 import { magnetSourcesError, trackerUrlError } from '../lib/trackers.ts';
 import { currentUser, requireUser, type AuthUser } from '../plugins/auth.ts';
 import { QbtError, type QbtTorrent } from '../services/qbittorrent.ts';
@@ -410,7 +411,9 @@ export async function torrentRoutes(app: FastifyInstance, ctx: AppContext): Prom
         duplicates,
         invalid: invalid.length,
         examples: changes.slice(0, 6).map(({ name, from, to }) => ({ name, from, to })),
-        invalidExamples: invalid.slice(0, 3),
+        invalidExamples: invalid
+          .slice(0, 3)
+          .map((example) => ({ ...example, reason: translate(example.reason, requestLang(request.headers)) })),
       };
     }
     if (invalid.length > 0) {

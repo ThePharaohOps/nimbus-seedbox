@@ -119,6 +119,14 @@ describe('authentification', () => {
     expect((await c.call('GET', '/api/torrents')).statusCode).toBe(200);
   });
 
+  it('renvoie les messages d’erreur dans la langue de l’interface', async () => {
+    const anonymous = client();
+    expect(json(await anonymous.call('GET', '/api/torrents')).message).toBe('Authentification requise');
+    const english = await anonymous.call('GET', '/api/torrents', undefined, { 'x-nimbus-lang': 'en' });
+    expect(english.statusCode).toBe(401);
+    expect(json(english).message).toBe('Authentication required');
+  });
+
   it('déconnecte les autres sessions au changement de mot de passe', async () => {
     const first = await loginAs('admin', 'Nouveau-Chef-Passw0rd');
     const second = await loginAs('admin', 'Nouveau-Chef-Passw0rd');

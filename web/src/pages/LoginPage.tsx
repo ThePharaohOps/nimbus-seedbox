@@ -7,11 +7,54 @@ import { Button } from '../components/ui/button.tsx';
 import { Banner } from '../components/ui/feedback.tsx';
 import { Field, Input, PasswordInput } from '../components/ui/form.tsx';
 import { ApiError, api } from '../lib/api.ts';
+import { defineMessages, useMessages } from '../lib/i18n.tsx';
 import { queryKeys, resetStatsHistory, useMe } from '../lib/queries.ts';
 import type { User } from '../lib/types.ts';
 
+const messages = defineMessages({
+  fr: {
+    loginFailed: 'Connexion impossible',
+    verifyFailed: 'Vérification impossible',
+    title: 'Connexion',
+    subtitle: 'Heureux de vous revoir. Identifiez-vous pour accéder à votre espace.',
+    username: 'Identifiant',
+    password: 'Mot de passe',
+    signIn: 'Se connecter',
+    forgot: 'Mot de passe oublié ? Demandez à un administrateur de le réinitialiser.',
+    twoFactor: 'Vérification en deux étapes',
+    recoveryHint: 'Saisissez l’un de vos codes de secours. Chaque code ne fonctionne qu’une fois.',
+    totpHint: 'Saisissez le code à 6 chiffres affiché par votre application d’authentification.',
+    recoveryCode: 'Code de secours',
+    totpCode: 'Code à 6 chiffres',
+    verify: 'Vérifier',
+    back: 'Retour',
+    useApp: 'Utiliser l’application',
+    useRecovery: 'Utiliser un code de secours',
+  },
+  en: {
+    loginFailed: 'Unable to sign in',
+    verifyFailed: 'Verification failed',
+    title: 'Sign in',
+    subtitle: 'Welcome back. Sign in to access your space.',
+    username: 'Username',
+    password: 'Password',
+    signIn: 'Sign in',
+    forgot: 'Forgot your password? Ask an administrator to reset it.',
+    twoFactor: 'Two-step verification',
+    recoveryHint: 'Enter one of your recovery codes. Each code only works once.',
+    totpHint: 'Enter the 6-digit code shown in your authenticator app.',
+    recoveryCode: 'Recovery code',
+    totpCode: '6-digit code',
+    verify: 'Verify',
+    back: 'Back',
+    useApp: 'Use the app',
+    useRecovery: 'Use a recovery code',
+  },
+});
+
 export function LoginPage() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,7 +96,7 @@ export function LoginPage() {
         finish(result.user);
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Connexion impossible');
+      setError(err instanceof ApiError ? err.message : t.loginFailed);
     } finally {
       setBusy(false);
     }
@@ -72,7 +115,7 @@ export function LoginPage() {
         setChallenge(null);
         setUseRecovery(false);
       }
-      setError(err instanceof ApiError ? err.message : 'Vérification impossible');
+      setError(err instanceof ApiError ? err.message : t.verifyFailed);
     } finally {
       setBusy(false);
     }
@@ -83,14 +126,12 @@ export function LoginPage() {
       {!challenge ? (
         <form onSubmit={submitPassword} className="space-y-6" noValidate>
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Connexion</h2>
-            <p className="mt-1.5 text-sm text-ink-3">
-              Heureux de vous revoir. Identifiez-vous pour accéder à votre espace.
-            </p>
+            <h2 className="text-2xl font-semibold tracking-tight">{t.title}</h2>
+            <p className="mt-1.5 text-sm text-ink-3">{t.subtitle}</p>
           </div>
           {error && <Banner tone="critical">{error}</Banner>}
           <div className="space-y-4">
-            <Field label="Identifiant">
+            <Field label={t.username}>
               {(id) => (
                 <Input
                   id={id}
@@ -105,7 +146,7 @@ export function LoginPage() {
                 />
               )}
             </Field>
-            <Field label="Mot de passe">
+            <Field label={t.password}>
               {(id) => (
                 <PasswordInput
                   id={id}
@@ -127,11 +168,9 @@ export function LoginPage() {
             disabled={!username || !password}
             icon={<LogIn className="size-4" />}
           >
-            Se connecter
+            {t.signIn}
           </Button>
-          <p className="text-center text-xs text-ink-3">
-            Mot de passe oublié ? Demandez à un administrateur de le réinitialiser.
-          </p>
+          <p className="text-center text-xs text-ink-3">{t.forgot}</p>
         </form>
       ) : (
         <form
@@ -146,12 +185,8 @@ export function LoginPage() {
             <div className="mb-5 flex size-12 items-center justify-center rounded-2xl border border-line bg-surface text-brand-ink shadow-card">
               <ShieldCheck className="size-6" />
             </div>
-            <h2 className="text-2xl font-semibold tracking-tight">Vérification en deux étapes</h2>
-            <p className="mt-1.5 text-sm text-ink-3">
-              {useRecovery
-                ? 'Saisissez l’un de vos codes de secours. Chaque code ne fonctionne qu’une fois.'
-                : 'Saisissez le code à 6 chiffres affiché par votre application d’authentification.'}
-            </p>
+            <h2 className="text-2xl font-semibold tracking-tight">{t.twoFactor}</h2>
+            <p className="mt-1.5 text-sm text-ink-3">{useRecovery ? t.recoveryHint : t.totpHint}</p>
           </div>
           {error && <Banner tone="critical">{error}</Banner>}
           {useRecovery ? (
@@ -164,7 +199,7 @@ export function LoginPage() {
               autoCapitalize="none"
               spellCheck={false}
               className="h-12 text-center font-mono text-lg tracking-widest"
-              aria-label="Code de secours"
+              aria-label={t.recoveryCode}
             />
           ) : (
             <Input
@@ -179,7 +214,7 @@ export function LoginPage() {
               autoComplete="one-time-code"
               placeholder="••••••"
               className="h-14 text-center text-2xl font-semibold tracking-[0.6em] tabular-nums"
-              aria-label="Code à 6 chiffres"
+              aria-label={t.totpCode}
             />
           )}
           <Button
@@ -190,7 +225,7 @@ export function LoginPage() {
             loading={busy}
             disabled={code.length < 6}
           >
-            Vérifier
+            {t.verify}
           </Button>
           <div className="flex items-center justify-between text-sm">
             <button
@@ -203,7 +238,7 @@ export function LoginPage() {
                 setUseRecovery(false);
               }}
             >
-              <ArrowLeft className="size-4" /> Retour
+              <ArrowLeft className="size-4" /> {t.back}
             </button>
             <button
               type="button"
@@ -214,7 +249,7 @@ export function LoginPage() {
                 setError(null);
               }}
             >
-              {useRecovery ? 'Utiliser l’application' : 'Utiliser un code de secours'}
+              {useRecovery ? t.useApp : t.useRecovery}
             </button>
           </div>
         </form>

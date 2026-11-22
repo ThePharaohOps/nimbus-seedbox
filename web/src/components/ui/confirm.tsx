@@ -1,5 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { Button } from './button.tsx';
 import { Checkbox } from './form.tsx';
 import { Modal } from './modal.tsx';
@@ -22,6 +24,7 @@ type ConfirmFn = (options: ConfirmOptions) => Promise<ConfirmResult>;
 const ConfirmContext = createContext<ConfirmFn | null>(null);
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const c = useMessages(commonMessages);
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
   const [checked, setChecked] = useState(false);
   const resolver = useRef<((result: ConfirmResult) => void) | null>(null);
@@ -53,10 +56,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         footer={
           <>
             <Button variant="ghost" onClick={() => finish(false)}>
-              Annuler
+              {c.cancel}
             </Button>
             <Button variant={options?.danger ? 'danger' : 'primary'} onClick={() => finish(true)} autoFocus>
-              {options?.confirmLabel ?? 'Confirmer'}
+              {options?.confirmLabel ?? c.confirm}
             </Button>
           </>
         }

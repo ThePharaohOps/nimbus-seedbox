@@ -26,12 +26,103 @@ import { Menu } from '../components/ui/menu.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { ApiError, api, fileUrl } from '../lib/api.ts';
 import { cn } from '../lib/cn.ts';
-import { formatBytes, formatDate, plural, relativeTime } from '../lib/format.ts';
+import { formatBytes, formatDate, relativeTime } from '../lib/format.ts';
+import { defineMessages, useMessages } from '../lib/i18n.tsx';
+import { commonMessages } from '../lib/messages.ts';
 import { queryKeys, useMe, useMeta, useStats } from '../lib/queries.ts';
 import type { FileEntry } from '../lib/types.ts';
 
+const messages = defineMessages({
+  fr: {
+    downloads: 'Téléchargements',
+    mySpace: 'Mon espace',
+    deleteFolder: 'Supprimer ce dossier ?',
+    deleteFile: 'Supprimer ce fichier ?',
+    deleteText: (name: string, isDir: boolean) =>
+      `« ${name} » sera définitivement effacé du disque.${isDir ? ' Tout son contenu sera supprimé.' : ''} Si un torrent l’utilise encore, il passera en erreur.`,
+    deleteForever: 'Supprimer définitivement',
+    deleted: 'Supprimé',
+    deleteFailed: 'Suppression impossible',
+    title: 'Fichiers',
+    usedOf: (used: string, quota: string) => `${used} utilisés sur ${quota}`,
+    freeOf: (free: string, total: string) => `${free} libres sur ${total}`,
+    subtitle: 'Vos téléchargements terminés et en cours',
+    downloadFolder: 'Télécharger le dossier',
+    downloadAll: 'Tout télécharger',
+    breadcrumb: 'Fil d’Ariane',
+    filterPlaceholder: 'Filtrer ce dossier…',
+    filter: 'Filtrer',
+    inaccessible: 'Dossier inaccessible',
+    unexpected: 'Erreur inattendue',
+    backToRoot: 'Revenir à la racine',
+    name: 'Nom',
+    size: 'Taille',
+    modified: 'Modifié',
+    actions: 'Actions',
+    noResults: 'Aucun résultat',
+    noMatch: (q: string) => `Rien ne correspond à « ${q} » dans ce dossier.`,
+    emptyFolder: 'Ce dossier est vide',
+    noFiles: 'Aucun fichier pour l’instant',
+    noFilesText: 'Les fichiers de vos torrents apparaîtront ici au fil du téléchargement.',
+    seeTorrents: 'Voir mes torrents',
+    folder: 'Dossier',
+    play: 'Lire',
+    preview: 'Aperçu',
+    downloadZip: 'Télécharger en ZIP',
+    open: 'Ouvrir',
+    shareLink: 'Partager par lien…',
+    delete: 'Supprimer…',
+    moreActions: 'Plus d’actions',
+    items: (n: number) => `${n} élément${n > 1 ? 's' : ''}`,
+  },
+  en: {
+    downloads: 'Downloads',
+    mySpace: 'My space',
+    deleteFolder: 'Delete this folder?',
+    deleteFile: 'Delete this file?',
+    deleteText: (name: string, isDir: boolean) =>
+      `“${name}” will be permanently erased from the disk.${isDir ? ' All of its content will be deleted.' : ''} If a torrent still uses it, that torrent will go into error.`,
+    deleteForever: 'Delete permanently',
+    deleted: 'Deleted',
+    deleteFailed: 'Could not delete',
+    title: 'Files',
+    usedOf: (used: string, quota: string) => `${used} used of ${quota}`,
+    freeOf: (free: string, total: string) => `${free} free of ${total}`,
+    subtitle: 'Your completed and ongoing downloads',
+    downloadFolder: 'Download folder',
+    downloadAll: 'Download all',
+    breadcrumb: 'Breadcrumb',
+    filterPlaceholder: 'Filter this folder…',
+    filter: 'Filter',
+    inaccessible: 'Folder unavailable',
+    unexpected: 'Unexpected error',
+    backToRoot: 'Back to the root',
+    name: 'Name',
+    size: 'Size',
+    modified: 'Modified',
+    actions: 'Actions',
+    noResults: 'No results',
+    noMatch: (q: string) => `Nothing matches “${q}” in this folder.`,
+    emptyFolder: 'This folder is empty',
+    noFiles: 'No files yet',
+    noFilesText: 'The files from your torrents will show up here as they download.',
+    seeTorrents: 'See my torrents',
+    folder: 'Folder',
+    play: 'Play',
+    preview: 'Preview',
+    downloadZip: 'Download as ZIP',
+    open: 'Open',
+    shareLink: 'Share via link…',
+    delete: 'Delete…',
+    moreActions: 'More actions',
+    items: (n: number) => `${n} item${n === 1 ? '' : 's'}`,
+  },
+});
+
 export function FilesPage() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
+  const c = useMessages(commonMessages);
   const { data: meta } = useMeta();
   const { data: stats } = useStats();
   const queryClient = useQueryClient();
@@ -61,7 +152,7 @@ export function FilesPage() {
     return (data?.entries ?? []).filter((e) => !q || e.name.toLowerCase().includes(q));
   }, [data, filter]);
   const totalSize = entries.reduce((sum, e) => sum + e.size, 0);
-  const rootLabel = me?.user.role === 'admin' ? 'Téléchargements' : 'Mon espace';
+  const rootLabel = me?.user.role === 'admin' ? t.downloads : t.mySpace;
 
   const open = (entry: FileEntry) => {
     if (entry.type === 'dir') navigateTo(entry.path);
@@ -71,24 +162,18 @@ export function FilesPage() {
 
   const remove = async (entry: FileEntry) => {
     const { confirmed } = await confirm({
-      title: entry.type === 'dir' ? 'Supprimer ce dossier ?' : 'Supprimer ce fichier ?',
-      message: (
-        <>
-          « {entry.name} » sera définitivement effacé du disque.
-          {entry.type === 'dir' && ' Tout son contenu sera supprimé.'} Si un torrent l’utilise encore, il passera en
-          erreur.
-        </>
-      ),
-      confirmLabel: 'Supprimer définitivement',
+      title: entry.type === 'dir' ? t.deleteFolder : t.deleteFile,
+      message: t.deleteText(entry.name, entry.type === 'dir'),
+      confirmLabel: t.deleteForever,
       danger: true,
     });
     if (!confirmed) return;
     try {
       await api.deleteFiles([entry.path]);
-      toast.success('Supprimé', entry.name);
+      toast.success(t.deleted, entry.name);
       void queryClient.invalidateQueries({ queryKey: ['files'] });
     } catch (err) {
-      toast.error('Suppression impossible', err instanceof ApiError ? err.message : undefined);
+      toast.error(t.deleteFailed, err instanceof ApiError ? err.message : undefined);
     }
   };
 
@@ -97,26 +182,26 @@ export function FilesPage() {
   return (
     <>
       <PageHeader
-        title="Fichiers"
+        title={t.title}
         description={
           usage?.quotaBytes
-            ? `${formatBytes(usage.bytes)} utilisés sur ${formatBytes(usage.quotaBytes)}`
+            ? t.usedOf(formatBytes(usage.bytes), formatBytes(usage.quotaBytes))
             : stats
-              ? `${formatBytes(stats.disk.free)} libres sur ${formatBytes(stats.disk.total)}`
-              : 'Vos téléchargements terminés et en cours'
+              ? t.freeOf(formatBytes(stats.disk.free), formatBytes(stats.disk.total))
+              : t.subtitle
         }
         actions={
           entries.length > 0 && (
             <a href={fileUrl.download(path)} className={buttonClasses('secondary')} download>
               <FolderArchive className="size-4" />
-              {path ? 'Télécharger le dossier' : 'Tout télécharger'}
+              {path ? t.downloadFolder : t.downloadAll}
             </a>
           )
         }
       />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav aria-label="Fil d’Ariane" className="min-w-0">
+        <nav aria-label={t.breadcrumb} className="min-w-0">
           <ol className="flex flex-wrap items-center gap-1 text-sm">
             <li>
               <button
@@ -152,29 +237,29 @@ export function FilesPage() {
         <div className="sm:w-64">
           <Input
             icon={<Search className="size-4" />}
-            placeholder="Filtrer ce dossier…"
+            placeholder={t.filterPlaceholder}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             type="search"
-            aria-label="Filtrer"
+            aria-label={t.filter}
           />
         </div>
       </div>
 
       {error ? (
-        <Banner tone="critical" title="Dossier inaccessible">
-          {error instanceof ApiError ? error.message : 'Erreur inattendue'}{' '}
+        <Banner tone="critical" title={t.inaccessible}>
+          {error instanceof ApiError ? error.message : t.unexpected}{' '}
           <button type="button" className="font-medium underline" onClick={() => navigateTo('')}>
-            Revenir à la racine
+            {t.backToRoot}
           </button>
         </Banner>
       ) : (
         <div className={cn('card overflow-hidden transition-opacity', isFetching && !isLoading && 'opacity-90')}>
           <div className="hidden grid-cols-[minmax(0,1fr)_7rem_10rem_8.5rem] gap-4 border-b border-line bg-surface-2/50 px-5 py-2.5 text-xs font-medium text-ink-3 md:grid">
-            <span>Nom</span>
-            <span className="text-right">Taille</span>
-            <span>Modifié</span>
-            <span className="sr-only">Actions</span>
+            <span>{t.name}</span>
+            <span className="text-right">{t.size}</span>
+            <span>{t.modified}</span>
+            <span className="sr-only">{t.actions}</span>
           </div>
           {isLoading ? (
             <div className="space-y-2 p-4">
@@ -184,22 +269,16 @@ export function FilesPage() {
             </div>
           ) : entries.length === 0 ? (
             filter ? (
-              <EmptyState
-                icon={<Search />}
-                title="Aucun résultat"
-                description={`Rien ne correspond à « ${filter} » dans ce dossier.`}
-              />
+              <EmptyState icon={<Search />} title={t.noResults} description={t.noMatch(filter)} />
             ) : (
               <EmptyState
                 icon={<FolderOpen />}
-                title={path ? 'Ce dossier est vide' : 'Aucun fichier pour l’instant'}
-                description={
-                  path ? undefined : 'Les fichiers de vos torrents apparaîtront ici au fil du téléchargement.'
-                }
+                title={path ? t.emptyFolder : t.noFiles}
+                description={path ? undefined : t.noFilesText}
                 action={
                   !path && (
                     <Link to="/torrents" className={buttonClasses('primary')}>
-                      Voir mes torrents
+                      {t.seeTorrents}
                     </Link>
                   )
                 }
@@ -224,7 +303,7 @@ export function FilesPage() {
                         {entry.name}
                       </span>
                       <span className="block text-xs text-ink-3 md:hidden">
-                        {entry.type === 'dir' ? 'Dossier' : formatBytes(entry.size)} · {relativeTime(entry.mtime)}
+                        {entry.type === 'dir' ? t.folder : formatBytes(entry.size)} · {relativeTime(entry.mtime)}
                       </span>
                     </span>
                   </button>
@@ -237,10 +316,10 @@ export function FilesPage() {
                   <div className="flex items-center justify-end gap-0.5">
                     {entry.type === 'file' && isPreviewable(entry.kind) && (
                       <IconButton
-                        label={entry.kind === 'video' || entry.kind === 'audio' ? 'Lire' : 'Aperçu'}
+                        label={entry.kind === 'video' || entry.kind === 'audio' ? t.play : t.preview}
                         size="sm"
                         onClick={() => setPreview(entry)}
-                        className="hidden sm:inline-flex"
+                        className="max-sm:hidden"
                       >
                         {entry.kind === 'video' || entry.kind === 'audio' ? (
                           <Play className="size-4" />
@@ -253,36 +332,36 @@ export function FilesPage() {
                       href={fileUrl.download(entry.path)}
                       download
                       className="hidden size-8 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink sm:inline-flex"
-                      aria-label={entry.type === 'dir' ? 'Télécharger en ZIP' : 'Télécharger'}
-                      title={entry.type === 'dir' ? 'Télécharger en ZIP' : 'Télécharger'}
+                      aria-label={entry.type === 'dir' ? t.downloadZip : c.download}
+                      title={entry.type === 'dir' ? t.downloadZip : c.download}
                     >
                       <Download className="size-4" />
                     </a>
                     <Menu
                       items={[
                         entry.type === 'dir'
-                          ? { label: 'Ouvrir', icon: <FolderOpen />, onSelect: () => navigateTo(entry.path) }
+                          ? { label: t.open, icon: <FolderOpen />, onSelect: () => navigateTo(entry.path) }
                           : isPreviewable(entry.kind) && {
-                              label: entry.kind === 'video' || entry.kind === 'audio' ? 'Lire' : 'Aperçu',
+                              label: entry.kind === 'video' || entry.kind === 'audio' ? t.play : t.preview,
                               icon: <Play />,
                               onSelect: () => setPreview(entry),
                             },
                         {
-                          label: entry.type === 'dir' ? 'Télécharger en ZIP' : 'Télécharger',
+                          label: entry.type === 'dir' ? t.downloadZip : c.download,
                           icon: <Download />,
                           onSelect: () => (window.location.href = fileUrl.download(entry.path)),
                         },
                         meta?.sharesEnabled !== false && {
-                          label: 'Partager par lien…',
+                          label: t.shareLink,
                           icon: <Link2 />,
                           onSelect: () =>
                             setShareTarget({ path: entry.path, name: entry.name, isDir: entry.type === 'dir' }),
                         },
                         'separator',
-                        { label: 'Supprimer…', icon: <Trash2 />, onSelect: () => void remove(entry), danger: true },
+                        { label: t.delete, icon: <Trash2 />, onSelect: () => void remove(entry), danger: true },
                       ]}
                       trigger={(props) => (
-                        <IconButton label="Plus d’actions" size="sm" {...props}>
+                        <IconButton label={t.moreActions} size="sm" {...props}>
                           <Ellipsis className="size-4" />
                         </IconButton>
                       )}
@@ -294,7 +373,7 @@ export function FilesPage() {
           )}
           {entries.length > 0 && (
             <div className="border-t border-line bg-surface-2/40 px-5 py-2.5 text-xs text-ink-3">
-              {plural(entries.length, 'élément')}
+              {t.items(entries.length)}
               {totalSize > 0 && ` · ${formatBytes(totalSize)}`}
             </div>
           )}

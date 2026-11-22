@@ -11,7 +11,9 @@ import { Banner, EmptyState, Skeleton } from '../components/ui/feedback.tsx';
 import { Checkbox, Input, Select } from '../components/ui/form.tsx';
 import { Segmented } from '../components/ui/tabs.tsx';
 import { cn } from '../lib/cn.ts';
-import { formatBytes, formatSpeed, plural } from '../lib/format.ts';
+import { formatBytes, formatSpeed } from '../lib/format.ts';
+import { defineMessages, getLocale, useMessages } from '../lib/i18n.tsx';
+import { commonMessages } from '../lib/messages.ts';
 import { useMe, useTorrents } from '../lib/queries.ts';
 import type { Torrent } from '../lib/types.ts';
 
@@ -19,31 +21,124 @@ type Filter = 'all' | 'active' | 'seeding' | 'completed' | 'paused' | 'error';
 
 const ACTIVE = new Set(['downloading', 'metadata', 'stalled', 'queued', 'checking', 'moving']);
 
-const FILTERS: { value: Filter; label: string; match: (t: Torrent) => boolean }[] = [
-  { value: 'all', label: 'Tous', match: () => true },
-  { value: 'active', label: 'En cours', match: (t) => ACTIVE.has(t.status) && t.progress < 1 },
-  { value: 'seeding', label: 'En partage', match: (t) => t.status === 'seeding' },
-  { value: 'completed', label: 'Terminés', match: (t) => t.progress >= 1 },
-  { value: 'paused', label: 'En pause', match: (t) => t.status === 'paused' || t.status === 'completed' },
-  { value: 'error', label: 'Erreurs', match: (t) => t.status === 'error' },
+const FILTERS: { value: Filter; match: (t: Torrent) => boolean }[] = [
+  { value: 'all', match: () => true },
+  { value: 'active', match: (t) => ACTIVE.has(t.status) && t.progress < 1 },
+  { value: 'seeding', match: (t) => t.status === 'seeding' },
+  { value: 'completed', match: (t) => t.progress >= 1 },
+  { value: 'paused', match: (t) => t.status === 'paused' || t.status === 'completed' },
+  { value: 'error', match: (t) => t.status === 'error' },
 ];
 
 type Sort = 'added' | 'name' | 'size' | 'progress' | 'dl' | 'ul' | 'ratio';
 
-const SORTS: Record<Sort, { label: string; compare: (a: Torrent, b: Torrent) => number }> = {
-  added: { label: 'Date d’ajout', compare: (a, b) => b.addedOn - a.addedOn },
-  name: { label: 'Nom', compare: (a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }) },
-  size: { label: 'Taille', compare: (a, b) => b.size - a.size },
-  progress: { label: 'Progression', compare: (a, b) => b.progress - a.progress },
-  dl: { label: 'Vitesse de réception', compare: (a, b) => b.dlSpeed - a.dlSpeed },
-  ul: { label: 'Vitesse d’envoi', compare: (a, b) => b.upSpeed - a.upSpeed },
-  ratio: { label: 'Ratio', compare: (a, b) => b.ratio - a.ratio },
+const SORTS: Record<Sort, (a: Torrent, b: Torrent) => number> = {
+  added: (a, b) => b.addedOn - a.addedOn,
+  name: (a, b) => a.name.localeCompare(b.name, getLocale(), { numeric: true }),
+  size: (a, b) => b.size - a.size,
+  progress: (a, b) => b.progress - a.progress,
+  dl: (a, b) => b.dlSpeed - a.dlSpeed,
+  ul: (a, b) => b.upSpeed - a.upSpeed,
+  ratio: (a, b) => b.ratio - a.ratio,
 };
+
+const messages = defineMessages({
+  fr: {
+    filters: {
+      all: 'Tous',
+      active: 'En cours',
+      seeding: 'En partage',
+      completed: 'Terminés',
+      paused: 'En pause',
+      error: 'Erreurs',
+    } satisfies Record<Filter, string>,
+    sorts: {
+      added: 'Date d’ajout',
+      name: 'Nom',
+      size: 'Taille',
+      progress: 'Progression',
+      dl: 'Vitesse de réception',
+      ul: 'Vitesse d’envoi',
+      ratio: 'Ratio',
+    } satisfies Record<Sort, string>,
+    title: 'Torrents',
+    count: (n: number) => `${n} torrent${n > 1 ? 's' : ''}`,
+    loading: 'Chargement…',
+    add: 'Ajouter',
+    qbtDown: 'qBittorrent est momentanément injoignable',
+    qbtDownText: 'La liste affichée correspond au dernier état connu.',
+    searchPlaceholder: 'Rechercher un torrent…',
+    search: 'Rechercher',
+    filterByUser: 'Filtrer par utilisateur',
+    allUsers: 'Tous les utilisateurs',
+    sortBy: 'Trier par',
+    sortOption: (label: string) => `Trier : ${label}`,
+    selectAll: 'Tout sélectionner',
+    selected: (n: number) => `${n} sélectionné${n > 1 ? 's' : ''}`,
+    start: 'Démarrer',
+    pause: 'Pause',
+    recheck: 'Revérifier',
+    trackers: 'Trackers…',
+    delete: 'Supprimer',
+    emptyTitle: 'Votre liste est vide',
+    emptyText: 'Ajoutez un lien magnet ou glissez-déposez un fichier .torrent n’importe où sur cette page.',
+    addTorrent: 'Ajouter un torrent',
+    noResults: 'Aucun résultat',
+    noResultsText: 'Aucun torrent ne correspond à ces critères.',
+    showMore: (n: number) => `Afficher ${n} de plus`,
+  },
+  en: {
+    filters: {
+      all: 'All',
+      active: 'Active',
+      seeding: 'Seeding',
+      completed: 'Completed',
+      paused: 'Paused',
+      error: 'Errors',
+    },
+    sorts: {
+      added: 'Date added',
+      name: 'Name',
+      size: 'Size',
+      progress: 'Progress',
+      dl: 'Download speed',
+      ul: 'Upload speed',
+      ratio: 'Ratio',
+    },
+    title: 'Torrents',
+    count: (n: number) => `${n} torrent${n === 1 ? '' : 's'}`,
+    loading: 'Loading…',
+    add: 'Add',
+    qbtDown: 'qBittorrent is temporarily unreachable',
+    qbtDownText: 'The list shows the last known state.',
+    searchPlaceholder: 'Search torrents…',
+    search: 'Search',
+    filterByUser: 'Filter by user',
+    allUsers: 'All users',
+    sortBy: 'Sort by',
+    sortOption: (label: string) => `Sort: ${label}`,
+    selectAll: 'Select all',
+    selected: (n: number) => `${n} selected`,
+    start: 'Start',
+    pause: 'Pause',
+    recheck: 'Recheck',
+    trackers: 'Trackers…',
+    delete: 'Delete',
+    emptyTitle: 'Your list is empty',
+    emptyText: 'Add a magnet link or drag and drop a .torrent file anywhere on this page.',
+    addTorrent: 'Add a torrent',
+    noResults: 'No results',
+    noResultsText: 'No torrent matches these criteria.',
+    showMore: (n: number) => `Show ${n} more`,
+  },
+});
 
 const PAGE = 100;
 
 export function TorrentsPage() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
+  const c = useMessages(commonMessages);
   const { data, isLoading } = useTorrents();
   const { openAddTorrent } = useShell();
   const actions = useTorrentActions();
@@ -91,7 +186,7 @@ export function TorrentsPage() {
     const matcher = FILTERS.find((f) => f.value === filter)!.match;
     return scoped
       .filter((t) => matcher(t) && (!query || t.name.toLowerCase().includes(query) || t.hash.startsWith(query)))
-      .sort(SORTS[sort].compare);
+      .sort(SORTS[sort]);
   }, [scoped, filter, deferredSearch, sort]);
 
   // Les actions groupées ne portent QUE sur les torrents affichés : un torrent sélectionné puis
@@ -137,27 +232,27 @@ export function TorrentsPage() {
   return (
     <>
       <PageHeader
-        title="Torrents"
+        title={t.title}
         description={
           data ? (
             <>
-              {plural(visible.length, 'torrent')} · {formatBytes(totals.size)} · ↓ {formatSpeed(totals.dl)} · ↑{' '}
+              {t.count(visible.length)} · {formatBytes(totals.size)} · ↓ {formatSpeed(totals.dl)} · ↑{' '}
               {formatSpeed(totals.ul)}
             </>
           ) : (
-            'Chargement…'
+            t.loading
           )
         }
         actions={
           <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => openAddTorrent()}>
-            Ajouter
+            {t.add}
           </Button>
         }
       />
 
       {data && !data.connected && (
-        <Banner tone="warning" title="qBittorrent est momentanément injoignable" className="mb-5">
-          La liste affichée correspond au dernier état connu.
+        <Banner tone="warning" title={t.qbtDown} className="mb-5">
+          {t.qbtDownText}
         </Banner>
       )}
 
@@ -172,7 +267,7 @@ export function TorrentsPage() {
             setLimit(PAGE);
             setSelected(new Set());
           }}
-          items={FILTERS.map((f) => ({ value: f.value, label: f.label, count: counts[f.value] }))}
+          items={FILTERS.map((f) => ({ value: f.value, label: t.filters[f.value], count: counts[f.value] }))}
         />
         <div
           className={cn(
@@ -183,10 +278,10 @@ export function TorrentsPage() {
           <div className="sm:w-72">
             <Input
               icon={<Search className="size-4" />}
-              placeholder="Rechercher un torrent…"
+              placeholder={t.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              aria-label="Rechercher"
+              aria-label={t.search}
               type="search"
             />
           </div>
@@ -198,9 +293,9 @@ export function TorrentsPage() {
                   setOwner(e.target.value);
                   setSelected(new Set());
                 }}
-                aria-label="Filtrer par utilisateur"
+                aria-label={t.filterByUser}
               >
-                <option value="">Tous les utilisateurs</option>
+                <option value="">{t.allUsers}</option>
                 {owners.map((o) => (
                   <option key={o} value={o}>
                     {o}
@@ -210,10 +305,10 @@ export function TorrentsPage() {
             </div>
           )}
           <div className="sm:w-56">
-            <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Trier par">
-              {Object.entries(SORTS).map(([value, s]) => (
+            <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={t.sortBy}>
+              {(Object.keys(SORTS) as Sort[]).map((value) => (
                 <option key={value} value={value}>
-                  Trier : {s.label}
+                  {t.sortOption(t.sorts[value])}
                 </option>
               ))}
             </Select>
@@ -230,9 +325,9 @@ export function TorrentsPage() {
                 if (el) el.indeterminate = selectedCount > 0 && !allVisibleSelected;
               }}
               onChange={(e) => setSelected(e.target.checked ? new Set(visible.map((t) => t.hash)) : new Set())}
-              aria-label="Tout sélectionner"
+              aria-label={t.selectAll}
             />
-            {selectedCount > 0 ? plural(selectedCount, 'sélectionné', 'sélectionnés') : 'Tout sélectionner'}
+            {selectedCount > 0 ? t.selected(selectedCount) : t.selectAll}
           </label>
           {selectedCount > 0 && (
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -242,7 +337,7 @@ export function TorrentsPage() {
                 icon={<Play className="size-4" />}
                 onClick={() => actions.start(selectedTorrents)}
               >
-                Démarrer
+                {t.start}
               </Button>
               <Button
                 size="sm"
@@ -250,7 +345,7 @@ export function TorrentsPage() {
                 icon={<Pause className="size-4" />}
                 onClick={() => actions.stop(selectedTorrents)}
               >
-                Pause
+                {t.pause}
               </Button>
               <Button
                 size="sm"
@@ -258,7 +353,7 @@ export function TorrentsPage() {
                 icon={<RefreshCw className="size-4" />}
                 onClick={() => actions.recheck(selectedTorrents)}
               >
-                Revérifier
+                {t.recheck}
               </Button>
               <Button
                 size="sm"
@@ -266,7 +361,7 @@ export function TorrentsPage() {
                 icon={<RadioTower className="size-4" />}
                 onClick={() => setReplaceOpen(true)}
               >
-                Trackers…
+                {t.trackers}
               </Button>
               <Button
                 size="sm"
@@ -277,10 +372,10 @@ export function TorrentsPage() {
                   if (await actions.remove(selectedTorrents)) setSelected(new Set());
                 }}
               >
-                Supprimer
+                {t.delete}
               </Button>
               <Button size="sm" variant="ghost" icon={<X className="size-4" />} onClick={() => setSelected(new Set())}>
-                Annuler
+                {c.cancel}
               </Button>
             </div>
           )}
@@ -298,20 +393,16 @@ export function TorrentsPage() {
           {torrents.length === 0 ? (
             <EmptyState
               icon={<ArrowDownUp />}
-              title="Votre liste est vide"
-              description="Ajoutez un lien magnet ou glissez-déposez un fichier .torrent n’importe où sur cette page."
+              title={t.emptyTitle}
+              description={t.emptyText}
               action={
                 <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => openAddTorrent()}>
-                  Ajouter un torrent
+                  {t.addTorrent}
                 </Button>
               }
             />
           ) : (
-            <EmptyState
-              icon={<Search />}
-              title="Aucun résultat"
-              description="Aucun torrent ne correspond à ces critères."
-            />
+            <EmptyState icon={<Search />} title={t.noResults} description={t.noResultsText} />
           )}
         </div>
       ) : (
@@ -330,7 +421,7 @@ export function TorrentsPage() {
           {visible.length > limit && (
             <div className="flex justify-center pt-3">
               <Button onClick={() => setLimit((l) => l + PAGE)}>
-                Afficher {Math.min(PAGE, visible.length - limit)} de plus
+                {t.showMore(Math.min(PAGE, visible.length - limit))}
               </Button>
             </div>
           )}

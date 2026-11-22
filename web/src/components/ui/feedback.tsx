@@ -1,9 +1,12 @@
 import { CircleAlert, CircleCheck, Info, LoaderCircle, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn.ts';
+import { useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 
 export function Spinner({ className }: { className?: string }) {
-  return <LoaderCircle className={cn('size-5 animate-spin text-ink-3', className)} aria-label="Chargement" />;
+  const c = useMessages(commonMessages);
+  return <LoaderCircle className={cn('size-5 animate-spin text-ink-3', className)} aria-label={c.loading} />;
 }
 
 export function Skeleton({ className }: { className?: string }) {

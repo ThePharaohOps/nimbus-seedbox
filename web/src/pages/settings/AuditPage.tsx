@@ -22,71 +22,169 @@ import { Panel } from '../../components/ui/panel.tsx';
 import { api } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
 import { formatDate, relativeTime } from '../../lib/format.ts';
+import { defineMessages, messagesFor, useMessages } from '../../lib/i18n.tsx';
 import { queryKeys } from '../../lib/queries.ts';
 import type { AuditEntry } from '../../lib/types.ts';
 
-const ACTIONS: Record<string, { label: string; icon: LucideIcon; alert?: boolean }> = {
-  'auth.login': { label: 'Connexion', icon: LogIn },
-  'auth.login_failed': { label: 'Échec de connexion', icon: ShieldAlert, alert: true },
-  'auth.logout': { label: 'Déconnexion', icon: LogOut },
-  'auth.password_changed': { label: 'Mot de passe modifié', icon: KeyRound },
-  'auth.2fa_enabled': { label: '2FA activée', icon: ShieldCheck },
-  'auth.2fa_disabled': { label: '2FA désactivée', icon: ShieldAlert, alert: true },
-  'auth.recovery_codes_regenerated': { label: 'Codes de secours régénérés', icon: ShieldCheck },
-  'auth.recovery_code_used': { label: 'Code de secours utilisé', icon: ShieldAlert, alert: true },
-  'auth.session_revoked': { label: 'Session révoquée', icon: LogOut },
-  'user.created': { label: 'Utilisateur créé', icon: UserCog },
-  'user.updated': { label: 'Utilisateur modifié', icon: UserCog },
-  'user.deleted': { label: 'Utilisateur supprimé', icon: UserCog, alert: true },
-  'torrent.added': { label: 'Torrent ajouté', icon: ArrowDownUp },
-  'torrent.deleted': { label: 'Torrent supprimé', icon: ArrowDownUp },
-  'torrent.trackers_updated': { label: 'Trackers modifiés', icon: RadioTower },
-  'torrent.trackers_replaced': { label: 'Trackers remplacés en lot', icon: RadioTower },
-  'file.deleted': { label: 'Fichier supprimé', icon: FileX },
-  'share.created': { label: 'Lien de partage créé', icon: Link2 },
-  'share.revoked': { label: 'Lien de partage révoqué', icon: Link2 },
-  'share.downloaded': { label: 'Téléchargement via un lien', icon: Link2 },
-  'settings.updated': { label: 'Réglages modifiés', icon: Settings },
+const ACTIONS: Record<string, { icon: LucideIcon; alert?: boolean }> = {
+  'auth.login': { icon: LogIn },
+  'auth.login_failed': { icon: ShieldAlert, alert: true },
+  'auth.logout': { icon: LogOut },
+  'auth.password_changed': { icon: KeyRound },
+  'auth.2fa_enabled': { icon: ShieldCheck },
+  'auth.2fa_disabled': { icon: ShieldAlert, alert: true },
+  'auth.recovery_codes_regenerated': { icon: ShieldCheck },
+  'auth.recovery_code_used': { icon: ShieldAlert, alert: true },
+  'auth.session_revoked': { icon: LogOut },
+  'user.created': { icon: UserCog },
+  'user.updated': { icon: UserCog },
+  'user.deleted': { icon: UserCog, alert: true },
+  'torrent.added': { icon: ArrowDownUp },
+  'torrent.deleted': { icon: ArrowDownUp },
+  'torrent.trackers_updated': { icon: RadioTower },
+  'torrent.trackers_replaced': { icon: RadioTower },
+  'file.deleted': { icon: FileX },
+  'share.created': { icon: Link2 },
+  'share.revoked': { icon: Link2 },
+  'share.downloaded': { icon: Link2 },
+  'settings.updated': { icon: Settings },
 };
 
-const FILTERS = [
-  { value: '', label: 'Tous les évènements' },
-  { value: 'auth.', label: 'Authentification' },
-  { value: 'auth.login_failed', label: 'Échecs de connexion' },
-  { value: 'user.', label: 'Utilisateurs' },
-  { value: 'torrent.', label: 'Torrents' },
-  { value: 'file.', label: 'Fichiers' },
-  { value: 'share.', label: 'Partages' },
-  { value: 'settings.', label: 'Réglages' },
-];
+const FILTERS = ['', 'auth.', 'auth.login_failed', 'user.', 'torrent.', 'file.', 'share.', 'settings.'];
+
+const messages = defineMessages({
+  fr: {
+    actions: {
+      'auth.login': 'Connexion',
+      'auth.login_failed': 'Échec de connexion',
+      'auth.logout': 'Déconnexion',
+      'auth.password_changed': 'Mot de passe modifié',
+      'auth.2fa_enabled': '2FA activée',
+      'auth.2fa_disabled': '2FA désactivée',
+      'auth.recovery_codes_regenerated': 'Codes de secours régénérés',
+      'auth.recovery_code_used': 'Code de secours utilisé',
+      'auth.session_revoked': 'Session révoquée',
+      'user.created': 'Utilisateur créé',
+      'user.updated': 'Utilisateur modifié',
+      'user.deleted': 'Utilisateur supprimé',
+      'torrent.added': 'Torrent ajouté',
+      'torrent.deleted': 'Torrent supprimé',
+      'torrent.trackers_updated': 'Trackers modifiés',
+      'torrent.trackers_replaced': 'Trackers remplacés en lot',
+      'file.deleted': 'Fichier supprimé',
+      'share.created': 'Lien de partage créé',
+      'share.revoked': 'Lien de partage révoqué',
+      'share.downloaded': 'Téléchargement via un lien',
+      'settings.updated': 'Réglages modifiés',
+    } as Record<string, string>,
+    filters: {
+      '': 'Tous les évènements',
+      'auth.': 'Authentification',
+      'auth.login_failed': 'Échecs de connexion',
+      'user.': 'Utilisateurs',
+      'torrent.': 'Torrents',
+      'file.': 'Fichiers',
+      'share.': 'Partages',
+      'settings.': 'Réglages',
+    } as Record<string, string>,
+    withTotp: 'avec double authentification',
+    withRecovery: 'avec un code de secours',
+    withPassword: 'par mot de passe',
+    wrong2fa: 'code 2FA incorrect',
+    accountDisabled: 'compte désactivé',
+    wrongPassword: 'mot de passe incorrect',
+    torrents: (n: number) => `${n} torrent(s)`,
+    filesDeleted: ', fichiers supprimés',
+    added: (n: number) => `${n} ajouté(s)`,
+    edited: (n: number) => `${n} modifié(s)`,
+    removed: (n: number) => `${n} retiré(s)`,
+    replaced: (urls: number, torrents: number, failed: number) =>
+      `${urls} URL dans ${torrents} torrent(s)${failed ? `, ${failed} échec(s)` : ''}`,
+    title: 'Journal d’audit',
+    subtitle: 'Toutes les actions sensibles, conservées selon la durée configurée sur le serveur.',
+    filter: 'Filtrer les évènements',
+    empty: 'Aucun évènement',
+    emptyText: 'Rien n’a encore été enregistré pour ce filtre.',
+    system: 'système',
+    loadMore: 'Charger plus',
+  },
+  en: {
+    actions: {
+      'auth.login': 'Sign-in',
+      'auth.login_failed': 'Failed sign-in',
+      'auth.logout': 'Sign-out',
+      'auth.password_changed': 'Password changed',
+      'auth.2fa_enabled': '2FA enabled',
+      'auth.2fa_disabled': '2FA disabled',
+      'auth.recovery_codes_regenerated': 'Recovery codes regenerated',
+      'auth.recovery_code_used': 'Recovery code used',
+      'auth.session_revoked': 'Session revoked',
+      'user.created': 'User created',
+      'user.updated': 'User updated',
+      'user.deleted': 'User deleted',
+      'torrent.added': 'Torrent added',
+      'torrent.deleted': 'Torrent deleted',
+      'torrent.trackers_updated': 'Trackers edited',
+      'torrent.trackers_replaced': 'Trackers bulk-replaced',
+      'file.deleted': 'File deleted',
+      'share.created': 'Share link created',
+      'share.revoked': 'Share link revoked',
+      'share.downloaded': 'Download via a link',
+      'settings.updated': 'Settings changed',
+    },
+    filters: {
+      '': 'All events',
+      'auth.': 'Authentication',
+      'auth.login_failed': 'Failed sign-ins',
+      'user.': 'Users',
+      'torrent.': 'Torrents',
+      'file.': 'Files',
+      'share.': 'Shares',
+      'settings.': 'Settings',
+    },
+    withTotp: 'with two-factor authentication',
+    withRecovery: 'with a recovery code',
+    withPassword: 'with a password',
+    wrong2fa: 'wrong 2FA code',
+    accountDisabled: 'account disabled',
+    wrongPassword: 'wrong password',
+    torrents: (n: number) => `${n} torrent(s)`,
+    filesDeleted: ', files deleted',
+    added: (n: number) => `${n} added`,
+    edited: (n: number) => `${n} edited`,
+    removed: (n: number) => `${n} removed`,
+    replaced: (urls: number, torrents: number, failed: number) =>
+      `${urls} URL(s) in ${torrents} torrent(s)${failed ? `, ${failed} failed` : ''}`,
+    title: 'Audit log',
+    subtitle: 'All sensitive actions, kept for the retention period configured on the server.',
+    filter: 'Filter events',
+    empty: 'No events',
+    emptyText: 'Nothing has been recorded for this filter yet.',
+    system: 'system',
+    loadMore: 'Load more',
+  },
+});
 
 function describe(entry: AuditEntry): string | null {
+  const t = messagesFor(messages);
   const d = entry.details ?? {};
   if (entry.action === 'auth.login')
-    return d.method === 'totp'
-      ? 'avec double authentification'
-      : d.method === 'recovery_code'
-        ? 'avec un code de secours'
-        : 'par mot de passe';
+    return d.method === 'totp' ? t.withTotp : d.method === 'recovery_code' ? t.withRecovery : t.withPassword;
   if (entry.action === 'auth.login_failed')
-    return d.reason === '2fa'
-      ? 'code 2FA incorrect'
-      : d.reason === 'disabled'
-        ? 'compte désactivé'
-        : 'mot de passe incorrect';
-  if (entry.action === 'torrent.added') return `${d.count ?? 1} torrent(s)`;
+    return d.reason === '2fa' ? t.wrong2fa : d.reason === 'disabled' ? t.accountDisabled : t.wrongPassword;
+  if (entry.action === 'torrent.added') return t.torrents(Number(d.count ?? 1));
   if (entry.action === 'torrent.deleted')
-    return `${d.count ?? 1} torrent(s)${d.deleteFiles ? ', fichiers supprimés' : ''}`;
+    return `${t.torrents(Number(d.count ?? 1))}${d.deleteFiles ? t.filesDeleted : ''}`;
   if (entry.action === 'torrent.trackers_updated') {
     const parts = [
-      d.added ? `${d.added} ajouté(s)` : null,
-      d.edited ? `${d.edited} modifié(s)` : null,
-      d.removed ? `${d.removed} retiré(s)` : null,
+      d.added ? t.added(Number(d.added)) : null,
+      d.edited ? t.edited(Number(d.edited)) : null,
+      d.removed ? t.removed(Number(d.removed)) : null,
     ].filter(Boolean);
     return parts.join(', ') || null;
   }
   if (entry.action === 'torrent.trackers_replaced') {
-    return `${d.trackers ?? 0} URL dans ${d.torrents ?? 0} torrent(s)${d.failed ? `, ${d.failed} échec(s)` : ''}`;
+    return t.replaced(Number(d.trackers ?? 0), Number(d.torrents ?? 0), Number(d.failed ?? 0));
   }
   if (entry.action === 'user.updated' && Array.isArray(d.changes)) return (d.changes as string[]).join(', ');
   if (entry.action === 'settings.updated' && Array.isArray(d.keys)) return (d.keys as string[]).join(', ');
@@ -94,6 +192,7 @@ function describe(entry: AuditEntry): string | null {
 }
 
 export function AuditPage() {
+  const t = useMessages(messages);
   const [action, setAction] = useState('');
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: queryKeys.audit(action),
@@ -106,15 +205,15 @@ export function AuditPage() {
 
   return (
     <Panel
-      title="Journal d’audit"
-      description="Toutes les actions sensibles, conservées selon la durée configurée sur le serveur."
+      title={t.title}
+      description={t.subtitle}
       padded={false}
       action={
         <div className="w-52">
-          <Select value={action} onChange={(e) => setAction(e.target.value)} aria-label="Filtrer les évènements">
-            {FILTERS.map((f) => (
-              <option key={f.value} value={f.value}>
-                {f.label}
+          <Select value={action} onChange={(e) => setAction(e.target.value)} aria-label={t.filter}>
+            {FILTERS.map((value) => (
+              <option key={value} value={value}>
+                {t.filters[value]}
               </option>
             ))}
           </Select>
@@ -128,16 +227,13 @@ export function AuditPage() {
           ))}
         </div>
       ) : entries.length === 0 ? (
-        <EmptyState
-          icon={<ScrollText />}
-          title="Aucun évènement"
-          description="Rien n’a encore été enregistré pour ce filtre."
-        />
+        <EmptyState icon={<ScrollText />} title={t.empty} description={t.emptyText} />
       ) : (
         <>
           <ul className="divide-y divide-line border-t border-line">
             {entries.map((entry) => {
-              const meta = ACTIONS[entry.action] ?? { label: entry.action, icon: ScrollText };
+              const meta = ACTIONS[entry.action] ?? { icon: ScrollText };
+              const label = t.actions[entry.action] ?? entry.action;
               const Icon = meta.icon;
               const detail = describe(entry);
               return (
@@ -154,11 +250,11 @@ export function AuditPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-ink">
-                      <span className="font-medium">{meta.label}</span>
+                      <span className="font-medium">{label}</span>
                       {detail && <span className="text-ink-3"> · {detail}</span>}
                     </p>
                     <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-3">
-                      <span>{entry.username ?? 'système'}</span>
+                      <span>{entry.username ?? t.system}</span>
                       {entry.target && (
                         <span className="max-w-full truncate" title={entry.target}>
                           → {entry.target}
@@ -181,7 +277,7 @@ export function AuditPage() {
           {hasNextPage && (
             <div className="flex justify-center border-t border-line p-4">
               <Button size="sm" onClick={() => fetchNextPage()} loading={isFetchingNextPage}>
-                Charger plus
+                {t.loadMore}
               </Button>
             </div>
           )}

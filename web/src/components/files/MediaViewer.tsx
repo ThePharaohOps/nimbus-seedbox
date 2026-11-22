@@ -2,9 +2,36 @@ import { ChevronLeft, ChevronRight, Download, Music, TriangleAlert, X } from 'lu
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { fileUrl } from '../../lib/api.ts';
 import { formatBytes } from '../../lib/format.ts';
+import { defineMessages, messagesFor, useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import type { FileEntry } from '../../lib/types.ts';
 import { IconButton, buttonClasses } from '../ui/button.tsx';
 import { Spinner } from '../ui/feedback.tsx';
+
+const messages = defineMessages({
+  fr: {
+    track: (n: number) => `Piste ${n}`,
+    unreadable: 'Impossible de lire ce fichier.',
+    truncated: '… aperçu limité au premier mégaoctet.',
+    previewOf: (name: string) => `Aperçu de ${name}`,
+    preview: 'Aperçu',
+    unsupported: 'Votre navigateur ne sait pas lire ce format',
+    unsupportedHint: 'Téléchargez le fichier pour l’ouvrir avec un lecteur comme VLC ou mpv.',
+    previous: 'Image précédente',
+    next: 'Image suivante',
+  },
+  en: {
+    track: (n: number) => `Track ${n}`,
+    unreadable: 'Unable to read this file.',
+    truncated: '… preview limited to the first megabyte.',
+    previewOf: (name: string) => `Preview of ${name}`,
+    preview: 'Preview',
+    unsupported: 'Your browser cannot play this format',
+    unsupportedHint: 'Download the file to open it with a player such as VLC or mpv.',
+    previous: 'Previous image',
+    next: 'Next image',
+  },
+});
 
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '');
 
@@ -19,11 +46,18 @@ function subtitleTracks(video: FileEntry, siblings: FileEntry[]) {
       .slice(base.length)
       .replace(/^[._\s-]+/, '');
     const lang = /^([a-z]{2,3})\b/i.exec(tag)?.[1]?.toLowerCase();
-    return { key: f.path, src: fileUrl.subtitle(f.path), label: tag || `Piste ${i + 1}`, lang, isDefault: i === 0 };
+    return {
+      key: f.path,
+      src: fileUrl.subtitle(f.path),
+      label: tag || messagesFor(messages).track(i + 1),
+      lang,
+      isDefault: i === 0,
+    };
   });
 }
 
 function TextPreview({ entry }: { entry: FileEntry }) {
+  const m = useMessages(messages);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -42,7 +76,7 @@ function TextPreview({ entry }: { entry: FileEntry }) {
       .catch((e: Error) => e.name !== 'AbortError' && setError(true));
     return () => controller.abort();
   }, [entry.path]);
-  if (error) return <p className="p-6 text-sm text-critical-ink">Impossible de lire ce fichier.</p>;
+  if (error) return <p className="p-6 text-sm text-critical-ink">{m.unreadable}</p>;
   if (text === null)
     return (
       <div className="flex h-64 items-center justify-center">
@@ -52,7 +86,7 @@ function TextPreview({ entry }: { entry: FileEntry }) {
   return (
     <pre className="max-h-[70dvh] overflow-auto whitespace-pre-wrap break-words p-6 font-mono text-[13px] leading-relaxed text-ink-2">
       {text}
-      {entry.size > 1_048_576 && <span className="mt-4 block text-ink-3">… aperçu limité au premier mégaoctet.</span>}
+      {entry.size > 1_048_576 && <span className="mt-4 block text-ink-3">{m.truncated}</span>}
     </pre>
   );
 }
@@ -68,6 +102,8 @@ export function MediaViewer({
   onClose: () => void;
   onNavigate: (entry: FileEntry) => void;
 }) {
+  const m = useMessages(messages);
+  const c = useMessages(commonMessages);
   const ref = useRef<HTMLDialogElement>(null);
   const [failed, setFailed] = useState(false);
 
@@ -100,7 +136,7 @@ export function MediaViewer({
         if (imageIndex >= 0 && e.key === 'ArrowRight') go(1);
         if (imageIndex >= 0 && e.key === 'ArrowLeft') go(-1);
       }}
-      aria-label={entry ? `Aperçu de ${entry.name}` : 'Aperçu'}
+      aria-label={entry ? m.previewOf(entry.name) : m.preview}
     >
       {entry && (
         <div className="card overflow-hidden shadow-[0_32px_80px_-16px_rgb(0_0_0/0.5)]">
@@ -112,9 +148,9 @@ export function MediaViewer({
               <p className="text-xs text-ink-3">{formatBytes(entry.size)}</p>
             </div>
             <a href={fileUrl.download(entry.path)} className={buttonClasses('ghost', 'sm')} download>
-              <Download className="size-4" /> Télécharger
+              <Download className="size-4" /> {c.download}
             </a>
-            <IconButton label="Fermer" size="sm" onClick={onClose}>
+            <IconButton label={c.close} size="sm" onClick={onClose}>
               <X className="size-4" />
             </IconButton>
           </div>
@@ -123,10 +159,8 @@ export function MediaViewer({
             {failed ? (
               <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
                 <TriangleAlert className="size-8 text-warning" />
-                <p className="text-sm font-medium text-white">Votre navigateur ne sait pas lire ce format</p>
-                <p className="max-w-md text-[13px] text-white/60">
-                  Téléchargez le fichier pour l’ouvrir avec un lecteur comme VLC ou mpv.
-                </p>
+                <p className="text-sm font-medium text-white">{m.unsupported}</p>
+                <p className="max-w-md text-[13px] text-white/60">{m.unsupportedHint}</p>
               </div>
             ) : entry.kind === 'video' ? (
               <video
@@ -179,7 +213,7 @@ export function MediaViewer({
                       type="button"
                       onClick={() => go(-1)}
                       className="absolute left-3 flex size-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur hover:bg-black/70"
-                      aria-label="Image précédente"
+                      aria-label={m.previous}
                     >
                       <ChevronLeft className="size-5" />
                     </button>
@@ -187,7 +221,7 @@ export function MediaViewer({
                       type="button"
                       onClick={() => go(1)}
                       className="absolute right-3 flex size-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur hover:bg-black/70"
-                      aria-label="Image suivante"
+                      aria-label={m.next}
                     >
                       <ChevronRight className="size-5" />
                     </button>

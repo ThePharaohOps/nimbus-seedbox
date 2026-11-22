@@ -2,28 +2,53 @@ import { KeyRound, ScrollText, Server, ShieldCheck, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { PageHeader } from '../../components/layout/AppShell.tsx';
 import { cn } from '../../lib/cn.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import { useMe } from '../../lib/queries.ts';
+
+const messages = defineMessages({
+  fr: {
+    account: 'Compte',
+    security: 'Sécurité',
+    users: 'Utilisateurs',
+    server: 'Serveur',
+    audit: 'Journal d’audit',
+    title: 'Paramètres',
+    subtitle: 'Gérez votre compte, votre sécurité et votre serveur.',
+    sections: 'Sections des paramètres',
+  },
+  en: {
+    account: 'Account',
+    security: 'Security',
+    users: 'Users',
+    server: 'Server',
+    audit: 'Audit log',
+    title: 'Settings',
+    subtitle: 'Manage your account, your security and your server.',
+    sections: 'Settings sections',
+  },
+});
 
 export function SettingsLayout() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
   const items = [
-    { to: 'account', label: 'Compte', icon: KeyRound },
-    { to: 'security', label: 'Sécurité', icon: ShieldCheck },
+    { to: 'account', label: t.account, icon: KeyRound },
+    { to: 'security', label: t.security, icon: ShieldCheck },
     ...(me?.user.role === 'admin'
       ? [
-          { to: 'users', label: 'Utilisateurs', icon: Users },
-          { to: 'server', label: 'Serveur', icon: Server },
-          { to: 'audit', label: 'Journal d’audit', icon: ScrollText },
+          { to: 'users', label: t.users, icon: Users },
+          { to: 'server', label: t.server, icon: Server },
+          { to: 'audit', label: t.audit, icon: ScrollText },
         ]
       : []),
   ];
 
   return (
     <>
-      <PageHeader title="Paramètres" description="Gérez votre compte, votre sécurité et votre serveur." />
+      <PageHeader title={t.title} description={t.subtitle} />
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
         <nav
-          aria-label="Sections des paramètres"
+          aria-label={t.sections}
           className="-mx-1 flex gap-1 overflow-x-auto pb-1 lg:mx-0 lg:w-52 lg:shrink-0 lg:flex-col lg:overflow-visible"
         >
           {items.map(({ to, label, icon: Icon }) => (

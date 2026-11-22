@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import Fastify, { LogController, type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { AppContext } from './context.ts';
 import { HttpError } from './errors.ts';
+import { requestLang, translate } from './lib/i18n.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerSecurity } from './plugins/security.ts';
 import { adminRoutes, metaRoutes } from './routes/admin.ts';
@@ -55,26 +56,27 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
 
   // Défini avant les routes : Fastify fige le gestionnaire d'erreurs à l'enregistrement.
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof HttpError) {
-      return reply.code(error.statusCode).send({ error: error.code, message: error.message });
-    }
+    // Message traduit dans la langue de l'interface (en-tête X-Nimbus-Lang).
+    const lang = requestLang(request.headers);
+    const send = (status: number, code: string, message: string) =>
+      reply.code(status).send({ error: code, message: translate(message, lang) });
+
+    if (error instanceof HttpError) return send(error.statusCode, error.code, error.message);
     if (error instanceof QbtError) {
       request.log.warn({ reason: error.message, status: error.status }, 'Erreur qBittorrent');
-      if (error.status === 404) return reply.code(404).send({ error: 'NOT_FOUND', message: 'Torrent introuvable' });
-      return reply.code(502).send({ error: 'QBITTORRENT_ERROR', message: `qBittorrent : ${error.message}` });
+      if (error.status === 404) return send(404, 'NOT_FOUND', 'Torrent introuvable');
+      return send(502, 'QBITTORRENT_ERROR', `qBittorrent : ${error.message}`);
     }
     const err = error as { statusCode?: number; code?: string; message?: string };
-    if (err.statusCode === 429) {
-      return reply.code(429).send({ error: 'RATE_LIMITED', message: 'Trop de requêtes : patientez un instant.' });
-    }
+    if (err.statusCode === 429) return send(429, 'RATE_LIMITED', 'Trop de requêtes : patientez un instant.');
     if (err.statusCode === 413 || err.code === 'FST_REQ_FILE_TOO_LARGE') {
-      return reply.code(413).send({ error: 'PAYLOAD_TOO_LARGE', message: 'Fichier trop volumineux (10 Mo maximum).' });
+      return send(413, 'PAYLOAD_TOO_LARGE', 'Fichier trop volumineux (10 Mo maximum).');
     }
     if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
-      return reply.code(err.statusCode).send({ error: err.code ?? 'BAD_REQUEST', message: 'Requête invalide' });
+      return send(err.statusCode, err.code ?? 'BAD_REQUEST', 'Requête invalide');
     }
     request.log.error({ err: error }, 'Erreur interne');
-    return reply.code(500).send({ error: 'INTERNAL_ERROR', message: 'Erreur interne du serveur' });
+    return send(500, 'INTERNAL_ERROR', 'Erreur interne du serveur');
   });
 
   await app.register(cookie);
@@ -142,7 +144,9 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
     if (isPage && hasWeb) {
       return reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').sendFile('index.html');
     }
-    return reply.code(404).send({ error: 'NOT_FOUND', message: 'Ressource introuvable' });
+    return reply
+      .code(404)
+      .send({ error: 'NOT_FOUND', message: translate('Ressource introuvable', requestLang(request.headers)) });
   });
 
   return app;

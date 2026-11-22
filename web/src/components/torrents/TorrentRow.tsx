@@ -18,6 +18,7 @@ import { memo } from 'react';
 import { useNavigate } from 'react-router';
 import { cn } from '../../lib/cn.ts';
 import { formatBytes, formatDuration, formatPercent, formatRatio, formatSpeed } from '../../lib/format.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import type { Torrent } from '../../lib/types.ts';
 import { IconButton } from '../ui/button.tsx';
 import { copyText } from '../ui/copy.tsx';
@@ -26,6 +27,53 @@ import { Meter } from '../ui/feedback.tsx';
 import { Menu } from '../ui/menu.tsx';
 import { StatusBadge, StatusIcon, isActiveDownload, isStopped, meterTone } from './status.tsx';
 import type { useTorrentActions } from './useTorrentActions.ts';
+
+const messages = defineMessages({
+  fr: {
+    select: (name: string) => `Sélectionner ${name}`,
+    start: 'Démarrer',
+    pause: 'Mettre en pause',
+    details: 'Détails',
+    trackers: 'Trackers…',
+    openInFiles: 'Ouvrir dans Fichiers',
+    recheck: 'Revérifier les données',
+    reannounce: 'Réannoncer aux trackers',
+    copyHash: 'Copier le hash',
+    delete: 'Supprimer…',
+    moreActions: 'Plus d’actions',
+    dlSpeed: 'Vitesse de réception',
+    dl: 'Réception',
+    ulSpeed: 'Vitesse d’envoi',
+    ul: 'Envoi',
+    eta: 'Temps restant estimé',
+    sources: 'Sources connectées / disponibles',
+    shareRatio: 'Ratio de partage',
+    ratio: 'Ratio',
+    progress: (name: string) => `Progression de ${name}`,
+  },
+  en: {
+    select: (name: string) => `Select ${name}`,
+    start: 'Start',
+    pause: 'Pause',
+    details: 'Details',
+    trackers: 'Trackers…',
+    openInFiles: 'Open in Files',
+    recheck: 'Recheck data',
+    reannounce: 'Reannounce to trackers',
+    copyHash: 'Copy hash',
+    delete: 'Delete…',
+    moreActions: 'More actions',
+    dlSpeed: 'Download speed',
+    dl: 'Download',
+    ulSpeed: 'Upload speed',
+    ul: 'Upload',
+    eta: 'Estimated time remaining',
+    sources: 'Connected / available sources',
+    shareRatio: 'Share ratio',
+    ratio: 'Ratio',
+    progress: (name: string) => `Progress of ${name}`,
+  },
+});
 
 /** Dossier à ouvrir dans l'explorateur de fichiers pour ce torrent. */
 export const folderOf = (torrent: Torrent): string | null => torrent.folder;
@@ -48,6 +96,7 @@ export const TorrentRow = memo(function TorrentRow({
   showOwner,
 }: RowProps) {
   const navigate = useNavigate();
+  const m = useMessages(messages);
   const stopped = isStopped(t.status);
   const done = t.progress >= 1;
   const folder = folderOf(t);
@@ -65,47 +114,47 @@ export const TorrentRow = memo(function TorrentRow({
         <Checkbox
           checked={selected}
           onChange={(e) => onSelect(t.hash, e.target.checked)}
-          aria-label={`Sélectionner ${t.name}`}
+          aria-label={m.select(t.name)}
         />
       </div>
-      <StatusIcon status={t.status} className="mt-0.5 hidden sm:flex" />
+      <StatusIcon status={t.status} className="mt-0.5 max-sm:hidden" />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-3">
           <button type="button" onClick={() => onOpen(t.hash)} className="min-w-0 flex-1 text-left" title={t.name}>
-            <span className="line-clamp-2 break-all text-[15px] font-medium leading-snug text-ink transition-colors group-hover:text-brand-ink sm:line-clamp-1">
+            <span className="line-clamp-2 wrap-anywhere text-[15px] font-medium leading-snug text-ink transition-colors group-hover:text-brand-ink sm:line-clamp-1">
               {t.name}
             </span>
           </button>
           <div className="flex shrink-0 items-center gap-0.5">
-            <StatusBadge status={t.status} className="mr-1.5 hidden md:inline-flex" />
+            <StatusBadge status={t.status} className="mr-1.5 max-md:hidden" />
             {stopped ? (
-              <IconButton label="Démarrer" size="sm" onClick={() => actions.start([t])}>
+              <IconButton label={m.start} size="sm" onClick={() => actions.start([t])}>
                 <Play className="size-4" />
               </IconButton>
             ) : (
-              <IconButton label="Mettre en pause" size="sm" onClick={() => actions.stop([t])}>
+              <IconButton label={m.pause} size="sm" onClick={() => actions.stop([t])}>
                 <Pause className="size-4" />
               </IconButton>
             )}
             <Menu
               items={[
-                { label: 'Détails', icon: <Info />, onSelect: () => onOpen(t.hash) },
-                { label: 'Trackers…', icon: <RadioTower />, onSelect: () => onOpen(t.hash, 'trackers') },
+                { label: m.details, icon: <Info />, onSelect: () => onOpen(t.hash) },
+                { label: m.trackers, icon: <RadioTower />, onSelect: () => onOpen(t.hash, 'trackers') },
                 folder !== null && {
-                  label: 'Ouvrir dans Fichiers',
+                  label: m.openInFiles,
                   icon: <FolderOpen />,
                   onSelect: () => navigate(`/files?path=${encodeURIComponent(folder)}`),
                 },
                 'separator',
-                { label: 'Revérifier les données', icon: <RefreshCw />, onSelect: () => actions.recheck([t]) },
-                { label: 'Réannoncer aux trackers', icon: <Megaphone />, onSelect: () => actions.reannounce([t]) },
-                { label: 'Copier le hash', icon: <Copy />, onSelect: () => void copyText(t.hash) },
+                { label: m.recheck, icon: <RefreshCw />, onSelect: () => actions.recheck([t]) },
+                { label: m.reannounce, icon: <Megaphone />, onSelect: () => actions.reannounce([t]) },
+                { label: m.copyHash, icon: <Copy />, onSelect: () => void copyText(t.hash) },
                 'separator',
-                { label: 'Supprimer…', icon: <Trash2 />, onSelect: () => void actions.remove([t]), danger: true },
+                { label: m.delete, icon: <Trash2 />, onSelect: () => void actions.remove([t]), danger: true },
               ]}
               trigger={(props) => (
-                <IconButton label="Plus d’actions" size="sm" {...props}>
+                <IconButton label={m.moreActions} size="sm" {...props}>
                   <Ellipsis className="size-4" />
                 </IconButton>
               )}
@@ -119,29 +168,29 @@ export const TorrentRow = memo(function TorrentRow({
             {done ? formatBytes(t.size) : `${formatBytes(t.size - t.amountLeft)} / ${formatBytes(t.size)}`}
           </span>
           {(t.dlSpeed > 0 || isActiveDownload(t.status)) && (
-            <span className="inline-flex items-center gap-1 tabular-nums" title="Vitesse de réception">
-              <ArrowDown className="size-3.5 text-dl" aria-label="Réception" />
+            <span className="inline-flex items-center gap-1 tabular-nums" title={m.dlSpeed}>
+              <ArrowDown className="size-3.5 text-dl" aria-label={m.dl} />
               {formatSpeed(t.dlSpeed)}
             </span>
           )}
           {(t.upSpeed > 0 || t.status === 'seeding') && (
-            <span className="inline-flex items-center gap-1 tabular-nums" title="Vitesse d’envoi">
-              <ArrowUp className="size-3.5 text-ul" aria-label="Envoi" />
+            <span className="inline-flex items-center gap-1 tabular-nums" title={m.ulSpeed}>
+              <ArrowUp className="size-3.5 text-ul" aria-label={m.ul} />
               {formatSpeed(t.upSpeed)}
             </span>
           )}
           {!done && t.eta !== null && (
-            <span className="inline-flex items-center gap-1 tabular-nums" title="Temps restant estimé">
+            <span className="inline-flex items-center gap-1 tabular-nums" title={m.eta}>
               <Clock className="size-3.5" aria-hidden />
               {formatDuration(t.eta)}
             </span>
           )}
-          <span className="inline-flex items-center gap-1 tabular-nums" title="Sources connectées / disponibles">
+          <span className="inline-flex items-center gap-1 tabular-nums" title={m.sources}>
             <Users className="size-3.5" aria-hidden />
             {t.seeds}/{t.seedsTotal} · {t.peers}/{t.peersTotal}
           </span>
-          <span className="tabular-nums" title="Ratio de partage">
-            Ratio {formatRatio(t.ratio)}
+          <span className="tabular-nums" title={m.shareRatio}>
+            {m.ratio} {formatRatio(t.ratio)}
           </span>
           {showOwner && t.owner && (
             <span className="rounded-md bg-surface-2 px-1.5 py-px text-xs font-medium text-ink-2 ring-1 ring-inset ring-line">
@@ -156,7 +205,7 @@ export const TorrentRow = memo(function TorrentRow({
             tone={meterTone(t.status)}
             live={t.status === 'downloading'}
             size="sm"
-            label={`Progression de ${t.name}`}
+            label={m.progress(t.name)}
           />
           <span className="w-14 shrink-0 text-right text-xs font-medium tabular-nums text-ink-2">
             {formatPercent(t.progress)}

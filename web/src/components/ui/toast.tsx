@@ -1,5 +1,7 @@
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 
 type ToastTone = 'success' | 'error' | 'info';
 
@@ -27,6 +29,7 @@ const icons: Record<ToastTone, ReactNode> = {
 let nextId = 1;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const c = useMessages(commonMessages);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -91,7 +94,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               className="flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-3 hover:bg-surface-2 hover:text-ink"
-              aria-label="Fermer la notification"
+              aria-label={c.closeNotification}
             >
               <X className="size-4" />
             </button>

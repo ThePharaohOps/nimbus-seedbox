@@ -13,6 +13,7 @@ import {
   formatRatio,
   formatSpeed,
 } from '../../lib/format.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import { queryKeys } from '../../lib/queries.ts';
 import type { TorrentFile } from '../../lib/types.ts';
 import { Button, IconButton } from '../ui/button.tsx';
@@ -28,6 +29,101 @@ import { useTorrentActions } from './useTorrentActions.ts';
 
 export type DrawerTab = 'overview' | 'files' | 'trackers' | 'peers';
 
+const messages = defineMessages({
+  fr: {
+    priorities: { 0: 'Ignorer', 1: 'Normale', 6: 'Haute', 7: 'Maximale' } as Record<number, string>,
+    editFailed: 'Modification impossible',
+    metadataTitle: 'Métadonnées en attente',
+    metadataText: 'La liste des fichiers apparaîtra dès que le torrent aura été résolu.',
+    priorityOf: (name: string) => `Priorité de ${name}`,
+    noPeersTitle: 'Aucun pair connecté',
+    noPeersText: 'Les pairs apparaissent ici dès qu’une connexion est établie.',
+    address: 'Adresse',
+    client: 'Client',
+    progress: 'Progression',
+    dl: 'Réception',
+    ul: 'Envoi',
+    drawer: 'Détails du torrent',
+    private: 'Privé',
+    sequential: 'Séquentiel',
+    close: 'Fermer',
+    notFound: 'Torrent introuvable',
+    ofTotal: (done: string, total: string) => `${done} sur ${total}`,
+    remaining: (eta: string) => `reste ${eta}`,
+    start: 'Démarrer',
+    pause: 'Pause',
+    files: 'Fichiers',
+    recheck: 'Revérifier',
+    delete: 'Supprimer',
+    tabs: { overview: 'Aperçu', files: 'Fichiers', trackers: 'Trackers', peers: 'Pairs' },
+    ratio: 'Ratio',
+    downloaded: 'Téléchargé',
+    uploaded: 'Envoyé',
+    availability: 'Disponibilité',
+    seeds: 'Seeds',
+    peers: 'Pairs',
+    connections: 'Connexions',
+    dlAvg: 'Moy. réception',
+    ulAvg: 'Moy. envoi',
+    timeActive: 'Temps actif',
+    addedOn: 'Ajouté le',
+    completedOn: 'Terminé le',
+    pieces: 'Pièces',
+    magnet: 'Lien magnet',
+    activeTracker: 'Tracker actif',
+    createdBy: 'Créé avec',
+    createdOn: 'Créé le',
+    comment: 'Commentaire',
+    copyLabel: (label: string) => `Copier : ${label}`,
+  },
+  en: {
+    priorities: { 0: 'Skip', 1: 'Normal', 6: 'High', 7: 'Maximum' },
+    editFailed: 'Could not update',
+    metadataTitle: 'Waiting for metadata',
+    metadataText: 'The file list will appear as soon as the torrent has been resolved.',
+    priorityOf: (name: string) => `Priority of ${name}`,
+    noPeersTitle: 'No connected peers',
+    noPeersText: 'Peers show up here as soon as a connection is established.',
+    address: 'Address',
+    client: 'Client',
+    progress: 'Progress',
+    dl: 'Download',
+    ul: 'Upload',
+    drawer: 'Torrent details',
+    private: 'Private',
+    sequential: 'Sequential',
+    close: 'Close',
+    notFound: 'Torrent not found',
+    ofTotal: (done: string, total: string) => `${done} of ${total}`,
+    remaining: (eta: string) => `${eta} left`,
+    start: 'Start',
+    pause: 'Pause',
+    files: 'Files',
+    recheck: 'Recheck',
+    delete: 'Delete',
+    tabs: { overview: 'Overview', files: 'Files', trackers: 'Trackers', peers: 'Peers' },
+    ratio: 'Ratio',
+    downloaded: 'Downloaded',
+    uploaded: 'Uploaded',
+    availability: 'Availability',
+    seeds: 'Seeds',
+    peers: 'Peers',
+    connections: 'Connections',
+    dlAvg: 'Avg. download',
+    ulAvg: 'Avg. upload',
+    timeActive: 'Time active',
+    addedOn: 'Added on',
+    completedOn: 'Completed on',
+    pieces: 'Pieces',
+    magnet: 'Magnet link',
+    activeTracker: 'Active tracker',
+    createdBy: 'Created with',
+    createdOn: 'Created on',
+    comment: 'Comment',
+    copyLabel: (label: string) => `Copy: ${label}`,
+  },
+});
+
 function Stat({ label, children, mono }: { label: string; children: ReactNode; mono?: boolean }) {
   return (
     <div className="min-w-0 rounded-xl border border-line bg-surface-2/40 px-3.5 py-3">
@@ -37,14 +133,10 @@ function Stat({ label, children, mono }: { label: string; children: ReactNode; m
   );
 }
 
-const PRIORITIES = [
-  { value: 0, label: 'Ignorer' },
-  { value: 1, label: 'Normale' },
-  { value: 6, label: 'Haute' },
-  { value: 7, label: 'Maximale' },
-];
+const PRIORITIES = [0, 1, 6, 7];
 
 function FilesTab({ hash }: { hash: string }) {
+  const m = useMessages(messages);
   const queryClient = useQueryClient();
   const toast = useToast();
   const { data, isLoading } = useQuery({
@@ -58,20 +150,14 @@ function FilesTab({ hash }: { hash: string }) {
       await api.setFilePriority(hash, [file.index], priority);
       void queryClient.invalidateQueries({ queryKey: [...queryKeys.torrent(hash), 'files'] });
     } catch (error) {
-      toast.error('Modification impossible', error instanceof ApiError ? error.message : undefined);
+      toast.error(m.editFailed, error instanceof ApiError ? error.message : undefined);
     }
   };
 
   if (isLoading) return <ListSkeleton />;
   const files = data?.files ?? [];
   if (files.length === 0) {
-    return (
-      <EmptyState
-        icon={<Magnet />}
-        title="Métadonnées en attente"
-        description="La liste des fichiers apparaîtra dès que le torrent aura été résolu."
-      />
-    );
+    return <EmptyState icon={<Magnet />} title={m.metadataTitle} description={m.metadataText} />;
   }
   return (
     <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line">
@@ -103,11 +189,11 @@ function FilesTab({ hash }: { hash: string }) {
               value={file.priority}
               onChange={(e) => setPriority(file, Number(e.target.value))}
               className="h-8 shrink-0 rounded-lg border border-line-strong bg-surface px-2 text-[13px] text-ink-2 outline-none focus:border-brand"
-              aria-label={`Priorité de ${base}`}
+              aria-label={m.priorityOf(base)}
             >
               {PRIORITIES.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
+                <option key={p} value={p}>
+                  {m.priorities[p]}
                 </option>
               ))}
             </select>
@@ -119,6 +205,7 @@ function FilesTab({ hash }: { hash: string }) {
 }
 
 function PeersTab({ hash }: { hash: string }) {
+  const m = useMessages(messages);
   const { data, isLoading } = useQuery({
     queryKey: [...queryKeys.torrent(hash), 'peers'],
     queryFn: () => api.torrentPeers(hash),
@@ -126,24 +213,17 @@ function PeersTab({ hash }: { hash: string }) {
   });
   if (isLoading) return <ListSkeleton />;
   const peers = data?.peers ?? [];
-  if (peers.length === 0)
-    return (
-      <EmptyState
-        icon={<ArrowDown />}
-        title="Aucun pair connecté"
-        description="Les pairs apparaissent ici dès qu’une connexion est établie."
-      />
-    );
+  if (peers.length === 0) return <EmptyState icon={<ArrowDown />} title={m.noPeersTitle} description={m.noPeersText} />;
   return (
     <div className="overflow-x-auto rounded-xl border border-line">
       <table className="w-full min-w-[34rem] text-sm">
         <thead className="bg-surface-2/60 text-left text-xs text-ink-3">
           <tr>
-            <th className="px-4 py-2.5 font-medium">Adresse</th>
-            <th className="px-4 py-2.5 font-medium">Client</th>
-            <th className="px-4 py-2.5 text-right font-medium">Progression</th>
-            <th className="px-4 py-2.5 text-right font-medium">Réception</th>
-            <th className="px-4 py-2.5 text-right font-medium">Envoi</th>
+            <th className="px-4 py-2.5 font-medium">{m.address}</th>
+            <th className="px-4 py-2.5 font-medium">{m.client}</th>
+            <th className="px-4 py-2.5 text-right font-medium">{m.progress}</th>
+            <th className="px-4 py-2.5 text-right font-medium">{m.dl}</th>
+            <th className="px-4 py-2.5 text-right font-medium">{m.ul}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
@@ -188,6 +268,7 @@ export function TorrentDrawer({
   initialTab?: DrawerTab;
   onClose: () => void;
 }) {
+  const m = useMessages(messages);
   const [tab, setTab] = useState<DrawerTab>(initialTab);
   useEffect(() => {
     if (hash) setTab(initialTab);
@@ -209,24 +290,24 @@ export function TorrentDrawer({
   };
 
   return (
-    <Drawer open={hash !== null} onClose={close} label="Détails du torrent">
+    <Drawer open={hash !== null} onClose={close} label={m.drawer}>
       <div className="flex items-start gap-3 border-b border-line px-6 pb-5 pt-5">
         <div className="min-w-0 flex-1">
           {t ? (
             <>
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <StatusBadge status={t.status} />
-                {t.isPrivate && <Badge>Privé</Badge>}
-                {t.sequential && <Badge tone="brand">Séquentiel</Badge>}
+                {t.isPrivate && <Badge>{m.private}</Badge>}
+                {t.sequential && <Badge tone="brand">{m.sequential}</Badge>}
                 {t.owner && <Badge>@{t.owner}</Badge>}
               </div>
-              <h2 className="break-all text-lg font-semibold leading-snug text-ink">{t.name}</h2>
+              <h2 className="wrap-anywhere text-lg font-semibold leading-snug text-ink">{t.name}</h2>
             </>
           ) : (
             <Skeleton className="h-12 w-3/4" />
           )}
         </div>
-        <IconButton label="Fermer" onClick={close}>
+        <IconButton label={m.close} onClick={close}>
           <X className="size-5" />
         </IconButton>
       </div>
@@ -234,7 +315,7 @@ export function TorrentDrawer({
       {error ? (
         <EmptyState
           icon={<X />}
-          title="Torrent introuvable"
+          title={m.notFound}
           description={error instanceof ApiError ? error.message : undefined}
         />
       ) : isLoading || !t || !d ? (
@@ -248,8 +329,8 @@ export function TorrentDrawer({
               <div>
                 <p className="text-3xl font-semibold tracking-tight text-ink">{formatPercent(t.progress)}</p>
                 <p className="mt-1 text-sm text-ink-3">
-                  {formatBytes(t.size - t.amountLeft)} sur {formatBytes(t.size)}
-                  {t.progress < 1 && t.eta !== null && <> · reste {formatDuration(t.eta)}</>}
+                  {m.ofTotal(formatBytes(t.size - t.amountLeft), formatBytes(t.size))}
+                  {t.progress < 1 && t.eta !== null && <> · {m.remaining(formatDuration(t.eta))}</>}
                 </p>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
@@ -260,11 +341,11 @@ export function TorrentDrawer({
                     icon={<Play className="size-4" />}
                     onClick={() => actions.start([t])}
                   >
-                    Démarrer
+                    {m.start}
                   </Button>
                 ) : (
                   <Button size="sm" icon={<Pause className="size-4" />} onClick={() => actions.stop([t])}>
-                    Pause
+                    {m.pause}
                   </Button>
                 )}
                 {folderOf(t) !== null && (
@@ -276,14 +357,14 @@ export function TorrentDrawer({
                       navigate(`/files?path=${encodeURIComponent(folderOf(t)!)}`);
                     }}
                   >
-                    Fichiers
+                    {m.files}
                   </Button>
                 )}
-                <IconButton label="Revérifier" size="sm" onClick={() => actions.recheck([t])}>
+                <IconButton label={m.recheck} size="sm" onClick={() => actions.recheck([t])}>
                   <RefreshCw className="size-4" />
                 </IconButton>
                 <IconButton
-                  label="Supprimer"
+                  label={m.delete}
                   size="sm"
                   tone="danger"
                   onClick={async () => {
@@ -294,12 +375,7 @@ export function TorrentDrawer({
                 </IconButton>
               </div>
             </div>
-            <Meter
-              value={t.progress}
-              tone={meterTone(t.status)}
-              live={t.status === 'downloading'}
-              label="Progression"
-            />
+            <Meter value={t.progress} tone={meterTone(t.status)} live={t.status === 'downloading'} label={m.progress} />
           </div>
 
           <Tabs
@@ -307,10 +383,10 @@ export function TorrentDrawer({
             value={tab}
             onChange={setTab}
             items={[
-              { value: 'overview', label: 'Aperçu' },
-              { value: 'files', label: 'Fichiers' },
-              { value: 'trackers', label: 'Trackers' },
-              { value: 'peers', label: 'Pairs', count: t.seeds + t.peers },
+              { value: 'overview', label: m.tabs.overview },
+              { value: 'files', label: m.tabs.files },
+              { value: 'trackers', label: m.tabs.trackers },
+              { value: 'peers', label: m.tabs.peers, count: t.seeds + t.peers },
             ]}
           />
 
@@ -318,39 +394,39 @@ export function TorrentDrawer({
             {tab === 'overview' && (
               <div className="space-y-6">
                 <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  <Stat label="Réception">
+                  <Stat label={m.dl}>
                     <span className="inline-flex items-center gap-1.5">
                       <ArrowDown className="size-3.5 text-dl" aria-hidden />
                       {formatSpeed(t.dlSpeed)}
                     </span>
                   </Stat>
-                  <Stat label="Envoi">
+                  <Stat label={m.ul}>
                     <span className="inline-flex items-center gap-1.5">
                       <ArrowUp className="size-3.5 text-ul" aria-hidden />
                       {formatSpeed(t.upSpeed)}
                     </span>
                   </Stat>
-                  <Stat label="Ratio">{formatRatio(t.ratio)}</Stat>
-                  <Stat label="Téléchargé">{formatBytes(t.downloaded)}</Stat>
-                  <Stat label="Envoyé">{formatBytes(t.uploaded)}</Stat>
-                  <Stat label="Disponibilité">{t.availability >= 0 ? formatRatio(t.availability) : '—'}</Stat>
-                  <Stat label="Seeds">
+                  <Stat label={m.ratio}>{formatRatio(t.ratio)}</Stat>
+                  <Stat label={m.downloaded}>{formatBytes(t.downloaded)}</Stat>
+                  <Stat label={m.uploaded}>{formatBytes(t.uploaded)}</Stat>
+                  <Stat label={m.availability}>{t.availability >= 0 ? formatRatio(t.availability) : '—'}</Stat>
+                  <Stat label={m.seeds}>
                     {t.seeds} <span className="text-ink-3">/ {t.seedsTotal}</span>
                   </Stat>
-                  <Stat label="Pairs">
+                  <Stat label={m.peers}>
                     {t.peers} <span className="text-ink-3">/ {t.peersTotal}</span>
                   </Stat>
-                  <Stat label="Connexions">{d.connections ?? '—'}</Stat>
-                  <Stat label="Moy. réception">
+                  <Stat label={m.connections}>{d.connections ?? '—'}</Stat>
+                  <Stat label={m.dlAvg}>
                     {d.dlSpeedAvg !== null && d.dlSpeedAvg >= 0 ? formatSpeed(d.dlSpeedAvg) : '—'}
                   </Stat>
-                  <Stat label="Moy. envoi">
+                  <Stat label={m.ulAvg}>
                     {d.upSpeedAvg !== null && d.upSpeedAvg >= 0 ? formatSpeed(d.upSpeedAvg) : '—'}
                   </Stat>
-                  <Stat label="Temps actif">{formatDuration(d.timeElapsed)}</Stat>
-                  <Stat label="Ajouté le">{formatDate(t.addedOn)}</Stat>
-                  <Stat label="Terminé le">{t.completedOn ? formatDate(t.completedOn) : '—'}</Stat>
-                  <Stat label="Pièces">
+                  <Stat label={m.timeActive}>{formatDuration(d.timeElapsed)}</Stat>
+                  <Stat label={m.addedOn}>{formatDate(t.addedOn)}</Stat>
+                  <Stat label={m.completedOn}>{t.completedOn ? formatDate(t.completedOn) : '—'}</Stat>
+                  <Stat label={m.pieces}>
                     {d.piecesHave ?? 0} / {d.piecesNum ?? 0}
                     {d.pieceSize ? <span className="text-ink-3"> × {formatBytes(d.pieceSize)}</span> : null}
                   </Stat>
@@ -359,11 +435,11 @@ export function TorrentDrawer({
                 <div className="space-y-2.5">
                   {d.infohashV1 && <HashRow label="Hash v1" value={d.infohashV1} />}
                   {d.infohashV2 && <HashRow label="Hash v2" value={d.infohashV2} />}
-                  {d.magnet && <HashRow label="Lien magnet" value={d.magnet} />}
-                  {t.tracker && <InfoRow label="Tracker actif" value={t.tracker} />}
-                  {d.createdBy && <InfoRow label="Créé avec" value={d.createdBy} />}
-                  {d.creationDate && <InfoRow label="Créé le" value={formatDate(d.creationDate)} />}
-                  {d.comment && <InfoRow label="Commentaire" value={d.comment} />}
+                  {d.magnet && <HashRow label={m.magnet} value={d.magnet} />}
+                  {t.tracker && <InfoRow label={m.activeTracker} value={t.tracker} />}
+                  {d.createdBy && <InfoRow label={m.createdBy} value={d.createdBy} />}
+                  {d.creationDate && <InfoRow label={m.createdOn} value={formatDate(d.creationDate)} />}
+                  {d.comment && <InfoRow label={m.comment} value={d.comment} />}
                 </div>
               </div>
             )}
@@ -378,13 +454,14 @@ export function TorrentDrawer({
 }
 
 function HashRow({ label, value }: { label: string; value: string }) {
+  const m = useMessages(messages);
   return (
     <div className="flex items-center gap-3 rounded-xl border border-line px-3.5 py-2.5">
       <span className="w-24 shrink-0 text-xs text-ink-3">{label}</span>
       <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-ink-2" title={value}>
         {value}
       </span>
-      <CopyButton value={value} compact label={`Copier : ${label}`} />
+      <CopyButton value={value} compact label={m.copyLabel(label)} />
     </div>
   );
 }

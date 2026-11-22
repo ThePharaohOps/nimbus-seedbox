@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
 import { formatBytes } from '../../lib/format.ts';
+import { defineMessages, useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys } from '../../lib/queries.ts';
 import { Button, IconButton } from '../ui/button.tsx';
 import { Switch, Textarea } from '../ui/form.tsx';
@@ -12,6 +14,53 @@ import { Segmented } from '../ui/tabs.tsx';
 import { useToast } from '../ui/toast.tsx';
 
 type Mode = 'magnet' | 'file';
+
+const messages = defineMessages({
+  fr: {
+    onlyTorrents: 'Seuls les fichiers .torrent sont acceptés.',
+    magnetOnly: 'Chaque ligne doit être un lien magnet commençant par « magnet:? ».',
+    added: (n: number) => (n > 1 ? `${n} torrents ajoutés` : 'Torrent ajouté'),
+    refused: (n: number) => `${n} refusé(s) : déjà présent(s) ou invalide(s).`,
+    starting: 'Le téléchargement démarre dans un instant.',
+    addFailed: 'Ajout impossible',
+    title: 'Ajouter des torrents',
+    description: 'Collez des liens magnet ou importez des fichiers .torrent. Ils seront téléchargés dans votre espace.',
+    add: (n: number) => (n > 1 ? `Ajouter ${n} torrents` : 'Ajouter'),
+    magnets: 'Liens magnet',
+    files: 'Fichiers .torrent',
+    magnetsLabel: 'Liens magnet, un par ligne',
+    magnetsHint: 'Un lien par ligne. Les URL http(s) ne sont pas acceptées, par sécurité.',
+    dropHere: 'Glissez vos fichiers ici ou cliquez pour parcourir',
+    dropHint: 'Fichiers .torrent, 10 Mo maximum chacun',
+    remove: (name: string) => `Retirer ${name}`,
+    paused: 'Ajouter en pause',
+    pausedHint: 'Le téléchargement ne démarrera qu’à votre demande.',
+    sequential: 'Téléchargement séquentiel',
+    sequentialHint: 'Télécharge dans l’ordre pour lire une vidéo avant la fin.',
+  },
+  en: {
+    onlyTorrents: 'Only .torrent files are accepted.',
+    magnetOnly: 'Each line must be a magnet link starting with “magnet:?”.',
+    added: (n: number) => (n === 1 ? 'Torrent added' : `${n} torrents added`),
+    refused: (n: number) => `${n} rejected: already present or invalid.`,
+    starting: 'The download will start in a moment.',
+    addFailed: 'Could not add',
+    title: 'Add torrents',
+    description: 'Paste magnet links or import .torrent files. They will be downloaded to your space.',
+    add: (n: number) => (n > 1 ? `Add ${n} torrents` : 'Add'),
+    magnets: 'Magnet links',
+    files: '.torrent files',
+    magnetsLabel: 'Magnet links, one per line',
+    magnetsHint: 'One link per line. http(s) URLs are not accepted, for security.',
+    dropHere: 'Drop your files here or click to browse',
+    dropHint: '.torrent files, 10 MB maximum each',
+    remove: (name: string) => `Remove ${name}`,
+    paused: 'Add paused',
+    pausedHint: 'The download will only start when you ask.',
+    sequential: 'Sequential download',
+    sequentialHint: 'Downloads in order so you can play a video before it finishes.',
+  },
+});
 
 export function AddTorrentDialog({
   open,
@@ -24,6 +73,8 @@ export function AddTorrentDialog({
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const m = useMessages(messages);
+  const c = useMessages(commonMessages);
   const [mode, setMode] = useState<Mode>('magnet');
   const [magnets, setMagnets] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -46,7 +97,7 @@ export function AddTorrentDialog({
 
   const addFiles = (list: FileList | File[]) => {
     const accepted = [...list].filter((f) => f.name.toLowerCase().endsWith('.torrent'));
-    if (accepted.length < [...list].length) setError('Seuls les fichiers .torrent sont acceptés.');
+    if (accepted.length < [...list].length) setError(m.onlyTorrents);
     else setError(null);
     setFiles((current) => {
       const names = new Set(current.map((f) => f.name + f.size));
@@ -64,7 +115,7 @@ export function AddTorrentDialog({
     setError(null);
     const invalid = magnetLines.find((l) => !/^magnet:\?/i.test(l));
     if (invalid) {
-      setError('Chaque ligne doit être un lien magnet commençant par « magnet:? ».');
+      setError(m.magnetOnly);
       setMode('magnet');
       return;
     }
@@ -76,17 +127,12 @@ export function AddTorrentDialog({
     setBusy(true);
     try {
       const result = await api.addTorrents(form);
-      toast.success(
-        result.added > 1 ? `${result.added} torrents ajoutés` : 'Torrent ajouté',
-        result.failed
-          ? `${result.failed} refusé(s) : déjà présent(s) ou invalide(s).`
-          : 'Le téléchargement démarre dans un instant.',
-      );
+      toast.success(m.added(result.added), result.failed ? m.refused(result.failed) : m.starting);
       void queryClient.invalidateQueries({ queryKey: queryKeys.torrents });
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats });
       onClose();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Ajout impossible');
+      setError(err instanceof ApiError ? err.message : m.addFailed);
     } finally {
       setBusy(false);
     }
@@ -99,12 +145,12 @@ export function AddTorrentDialog({
       locked={busy}
       width="lg"
       icon={<Plus />}
-      title="Ajouter des torrents"
-      description="Collez des liens magnet ou importez des fichiers .torrent. Ils seront téléchargés dans votre espace."
+      title={m.title}
+      description={m.description}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Annuler
+            {c.cancel}
           </Button>
           <Button
             variant="primary"
@@ -113,7 +159,7 @@ export function AddTorrentDialog({
             disabled={count === 0}
             icon={<Plus className="size-4" />}
           >
-            {count > 1 ? `Ajouter ${count} torrents` : 'Ajouter'}
+            {m.add(count)}
           </Button>
         </>
       }
@@ -124,8 +170,8 @@ export function AddTorrentDialog({
           value={mode}
           onChange={setMode}
           items={[
-            { value: 'magnet', label: 'Liens magnet', icon: <Magnet />, count: magnetLines.length || undefined },
-            { value: 'file', label: 'Fichiers .torrent', icon: <FileUp />, count: files.length || undefined },
+            { value: 'magnet', label: m.magnets, icon: <Magnet />, count: magnetLines.length || undefined },
+            { value: 'file', label: m.files, icon: <FileUp />, count: files.length || undefined },
           ]}
         />
 
@@ -138,10 +184,10 @@ export function AddTorrentDialog({
               className="min-h-36 font-mono text-[13px]"
               spellCheck={false}
               autoFocus
-              aria-label="Liens magnet, un par ligne"
+              aria-label={m.magnetsLabel}
             />
             <p className="flex items-center gap-1.5 text-[13px] text-ink-3">
-              <Link2 className="size-3.5" /> Un lien par ligne. Les URL http(s) ne sont pas acceptées, par sécurité.
+              <Link2 className="size-3.5" /> {m.magnetsHint}
             </p>
           </div>
         ) : (
@@ -168,8 +214,8 @@ export function AddTorrentDialog({
               )}
             >
               <UploadCloud className="size-8 text-brand-ink" />
-              <span className="text-sm font-medium text-ink">Glissez vos fichiers ici ou cliquez pour parcourir</span>
-              <span className="text-[13px] text-ink-3">Fichiers .torrent, 10 Mo maximum chacun</span>
+              <span className="text-sm font-medium text-ink">{m.dropHere}</span>
+              <span className="text-[13px] text-ink-3">{m.dropHint}</span>
             </button>
             <input
               ref={inputRef}
@@ -192,7 +238,7 @@ export function AddTorrentDialog({
                     </span>
                     <span className="text-xs tabular-nums text-ink-3">{formatBytes(file.size)}</span>
                     <IconButton
-                      label={`Retirer ${file.name}`}
+                      label={m.remove(file.name)}
                       size="sm"
                       tone="danger"
                       onClick={() => setFiles((list) => list.filter((f) => f !== file))}
@@ -207,18 +253,8 @@ export function AddTorrentDialog({
         )}
 
         <div className="space-y-4 rounded-xl border border-line bg-surface-2/40 p-4">
-          <Switch
-            checked={paused}
-            onChange={setPaused}
-            label="Ajouter en pause"
-            description="Le téléchargement ne démarrera qu’à votre demande."
-          />
-          <Switch
-            checked={sequential}
-            onChange={setSequential}
-            label="Téléchargement séquentiel"
-            description="Télécharge dans l’ordre pour lire une vidéo avant la fin."
-          />
+          <Switch checked={paused} onChange={setPaused} label={m.paused} description={m.pausedHint} />
+          <Switch checked={sequential} onChange={setSequential} label={m.sequential} description={m.sequentialHint} />
         </div>
 
         {error && (

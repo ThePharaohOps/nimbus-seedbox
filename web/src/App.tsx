@@ -7,6 +7,7 @@ import { ConfirmProvider } from './components/ui/confirm.tsx';
 import { Spinner } from './components/ui/feedback.tsx';
 import { ToastProvider } from './components/ui/toast.tsx';
 import { ApiError, onApiError } from './lib/api.ts';
+import { I18nProvider } from './lib/i18n.tsx';
 import { queryKeys, useMe } from './lib/queries.ts';
 import { ThemeProvider } from './lib/theme.tsx';
 import { DashboardPage } from './pages/DashboardPage.tsx';
@@ -131,12 +132,14 @@ export function App() {
   return (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <ToastProvider>
-          <ConfirmProvider>
-            <ApiErrorBridge />
-            <RouterProvider router={router} />
-          </ConfirmProvider>
-        </ToastProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <ConfirmProvider>
+              <ApiErrorBridge />
+              <RouterProvider router={router} />
+            </ConfirmProvider>
+          </ToastProvider>
+        </I18nProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

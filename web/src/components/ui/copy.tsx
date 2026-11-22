@@ -1,6 +1,8 @@
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '../../lib/cn.ts';
+import { useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 
 /** Copie dans le presse-papiers, avec repli pour les contextes non sécurisés (HTTP). */
 export async function copyText(text: string): Promise<boolean> {
@@ -30,7 +32,7 @@ export async function copyText(text: string): Promise<boolean> {
 
 export function CopyButton({
   value,
-  label = 'Copier',
+  label,
   className,
   compact,
 }: {
@@ -39,7 +41,9 @@ export function CopyButton({
   className?: string;
   compact?: boolean;
 }) {
+  const c = useMessages(commonMessages);
   const [copied, setCopied] = useState(false);
+  const text = label ?? c.copy;
   return (
     <button
       type="button"
@@ -56,11 +60,11 @@ export function CopyButton({
           : 'h-8 border border-line-strong bg-surface px-2.5 text-ink-2 hover:bg-surface-2 hover:text-ink',
         className,
       )}
-      aria-label={copied ? 'Copié' : label}
-      title={copied ? 'Copié !' : label}
+      aria-label={copied ? c.copied : text}
+      title={copied ? c.copiedExclaim : text}
     >
       {copied ? <Check className="size-4 text-good" /> : <Copy className="size-4" />}
-      {!compact && (copied ? 'Copié' : label)}
+      {!compact && (copied ? c.copied : text)}
     </button>
   );
 }

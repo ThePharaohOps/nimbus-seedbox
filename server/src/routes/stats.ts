@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { HttpError, parse } from '../errors.ts';
+import { requestLang, translate } from '../lib/i18n.ts';
 import { currentUser, requireAdmin, requireUser } from '../plugins/auth.ts';
 import { GLOBAL_SCOPE } from '../services/torrent-sync.ts';
 import { statusOf } from '../services/torrent-view.ts';
@@ -127,7 +128,7 @@ export async function statsRoutes(app: FastifyInstance, ctx: AppContext): Promis
             altSpeed: server.use_alt_speed_limits ?? false,
             dlLimit: server.dl_rate_limit ?? 0,
             ulLimit: server.up_rate_limit ?? 0,
-            lastError: sync.lastError,
+            lastError: sync.lastError && translate(sync.lastError, requestLang(request.headers)),
           }
         : null,
     };

@@ -1,18 +1,40 @@
-// Typographie française : espace insécable avant les unités, espace fine avant « % ».
-const NBSP = ' ';
-const NNBSP = ' ';
-const UNITS = ['o', 'Ko', 'Mo', 'Go', 'To', 'Po'];
+import { defineMessages, getLang, getLocale, messagesFor } from './i18n.tsx';
+
+// Typographie : espace insécable avant les unités ; en français, espace fine avant « % ».
+const NBSP = '\u00a0';
+const NNBSP = '\u202f';
+const UNITS = { fr: ['o', 'Ko', 'Mo', 'Go', 'To', 'Po'], en: ['B', 'KB', 'MB', 'GB', 'TB', 'PB'] };
+
+const messages = defineMessages({
+  fr: {
+    days: 'j',
+    justNow: 'à l’instant',
+    inAMoment: 'dans un instant',
+    unknownBrowser: 'Navigateur inconnu',
+    cliClient: 'Client en ligne de commande',
+    browser: 'Navigateur',
+  },
+  en: {
+    days: 'd',
+    justNow: 'just now',
+    inAMoment: 'in a moment',
+    unknownBrowser: 'Unknown browser',
+    cliClient: 'Command-line client',
+    browser: 'Browser',
+  },
+});
 
 export function formatBytes(bytes: number, digits = 1): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return `0${NBSP}o`;
-  const exp = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), UNITS.length - 1);
+  const units = UNITS[getLang()];
+  if (!Number.isFinite(bytes) || bytes <= 0) return `0${NBSP}${units[0]}`;
+  const exp = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
   const value = bytes / 1024 ** exp;
   const fraction = exp === 0 || value >= 100 ? 0 : digits;
-  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: fraction })}${NBSP}${UNITS[exp]}`;
+  return `${value.toLocaleString(getLocale(), { maximumFractionDigits: fraction })}${NBSP}${units[exp]}`;
 }
 
 export function formatSpeed(bytesPerSecond: number): string {
-  return bytesPerSecond > 0 ? `${formatBytes(bytesPerSecond)}/s` : `0${NBSP}o/s`;
+  return bytesPerSecond > 0 ? `${formatBytes(bytesPerSecond)}/s` : `0${NBSP}${UNITS[getLang()][0]}/s`;
 }
 
 /** Valeur compacte pour les graduations d'axe (sans décimales superflues). */
@@ -26,12 +48,12 @@ export function formatPercent(ratio: number, digits = 1): string {
   let shown = value >= 100 || value === 0 ? Math.round(value) : Number(value.toFixed(digits));
   // Jamais « 100 % » tant que ce n'est pas réellement fini (99,96 % → 99,9 %).
   if (shown >= 100 && value < 100) shown = Number((100 - 10 ** -digits).toFixed(digits));
-  return `${shown.toLocaleString('fr-FR')}${NNBSP}%`;
+  return `${shown.toLocaleString(getLocale())}${getLang() === 'fr' ? NNBSP : ''}%`;
 }
 
 export function formatRatio(ratio: number): string {
   if (!Number.isFinite(ratio)) return '∞';
-  return ratio.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return ratio.toLocaleString(getLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function formatDuration(seconds: number | null): string {
@@ -40,30 +62,45 @@ export function formatDuration(seconds: number | null): string {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.floor((seconds % 86_400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days > 0) return `${days}${NBSP}j${hours ? ` ${hours}${NBSP}h` : ''}`;
+  if (days > 0) return `${days}${NBSP}${messagesFor(messages).days}${hours ? ` ${hours}${NBSP}h` : ''}`;
   if (hours > 0) return `${hours}${NBSP}h${minutes ? ` ${minutes}${NBSP}min` : ''}`;
   return `${minutes}${NBSP}min`;
 }
 
-const dateFormatter = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
-const dayFormatter = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
-const timeFormatter = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
-const timeSecondsFormatter = new Intl.DateTimeFormat('fr-FR', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-});
+// Formateurs Intl, créés une fois par locale.
+const cache = new Map<string, Intl.DateTimeFormat | Intl.RelativeTimeFormat>();
+function cached<T extends Intl.DateTimeFormat | Intl.RelativeTimeFormat>(
+  key: string,
+  create: (locale: string) => T,
+): T {
+  const locale = getLocale();
+  const id = `${key}:${locale}`;
+  let formatter = cache.get(id) as T | undefined;
+  if (!formatter) {
+    formatter = create(locale);
+    cache.set(id, formatter);
+  }
+  return formatter;
+}
 
-export const formatDate = (ms: number) => dateFormatter.format(ms);
-export const formatDay = (ms: number) => dayFormatter.format(ms);
-export const formatTime = (ms: number, seconds = false) => (seconds ? timeSecondsFormatter : timeFormatter).format(ms);
+const dateFormatter = () =>
+  cached('date', (l) => new Intl.DateTimeFormat(l, { dateStyle: 'medium', timeStyle: 'short' }));
+const dayFormatter = () =>
+  cached('day', (l) => new Intl.DateTimeFormat(l, { day: 'numeric', month: 'short', year: 'numeric' }));
+const timeFormatter = () => cached('time', (l) => new Intl.DateTimeFormat(l, { hour: '2-digit', minute: '2-digit' }));
+const timeSecondsFormatter = () =>
+  cached('time-s', (l) => new Intl.DateTimeFormat(l, { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
 
-const relative = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
+export const formatDate = (ms: number) => dateFormatter().format(ms);
+export const formatDay = (ms: number) => dayFormatter().format(ms);
+export const formatTime = (ms: number, seconds = false) =>
+  (seconds ? timeSecondsFormatter() : timeFormatter()).format(ms);
 
 export function relativeTime(ms: number, now = Date.now()): string {
+  const relative = cached('relative', (l) => new Intl.RelativeTimeFormat(l, { numeric: 'auto' }));
   const diff = (ms - now) / 1000;
   const abs = Math.abs(diff);
-  if (abs < 45) return diff < 0 ? 'à l’instant' : 'dans un instant';
+  if (abs < 45) return diff < 0 ? messagesFor(messages).justNow : messagesFor(messages).inAMoment;
   if (abs < 3600) return relative.format(Math.round(diff / 60), 'minute');
   if (abs < 86_400) return relative.format(Math.round(diff / 3600), 'hour');
   if (abs < 30 * 86_400) return relative.format(Math.round(diff / 86_400), 'day');
@@ -72,16 +109,22 @@ export function relativeTime(ms: number, now = Date.now()): string {
 }
 
 export function formatCount(n: number): string {
-  return n.toLocaleString('fr-FR');
+  return n.toLocaleString(getLocale());
 }
 
+/**
+ * « n mot(s) » avec la règle de pluriel de la langue courante (en français, 0 et 1 sont
+ * au singulier ; en anglais, seul 1 l'est). Les mots sont fournis dans la bonne langue.
+ */
 export function plural(n: number, singular: string, pluralForm = `${singular}s`): string {
-  return `${formatCount(n)} ${n > 1 ? pluralForm : singular}`;
+  const many = getLang() === 'fr' ? n > 1 : n !== 1;
+  return `${formatCount(n)} ${many ? pluralForm : singular}`;
 }
 
 /** Description lisible d'un navigateur à partir de son User-Agent. */
 export function describeUserAgent(ua: string | null): { browser: string; os: string; mobile: boolean } {
-  if (!ua) return { browser: 'Navigateur inconnu', os: '', mobile: false };
+  const t = messagesFor(messages);
+  if (!ua) return { browser: t.unknownBrowser, os: '', mobile: false };
   const browser = /Edg\//.test(ua)
     ? 'Edge'
     : /OPR\//.test(ua)
@@ -93,8 +136,8 @@ export function describeUserAgent(ua: string | null): { browser: string; os: str
           : /Safari\//.test(ua)
             ? 'Safari'
             : /curl|wget|python|node/i.test(ua)
-              ? 'Client en ligne de commande'
-              : 'Navigateur';
+              ? t.cliClient
+              : t.browser;
   const os = /iPhone|iPad/.test(ua)
     ? 'iOS'
     : /Android/.test(ua)

@@ -10,18 +10,75 @@ import { Badge, EmptyState, Skeleton } from '../components/ui/feedback.tsx';
 import { useToast } from '../components/ui/toast.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { formatDate, relativeTime } from '../lib/format.ts';
+import { defineMessages, messagesFor, useMessages } from '../lib/i18n.tsx';
 import { queryKeys, useMe } from '../lib/queries.ts';
 import type { Share } from '../lib/types.ts';
 
+const messages = defineMessages({
+  fr: {
+    active: 'Actif',
+    exhausted: 'Épuisé',
+    expired: 'Expiré',
+    revokeTitle: 'Révoquer ce lien ?',
+    revokeText: (name: string) => `Le lien vers « ${name} » cessera immédiatement de fonctionner.`,
+    revoke: 'Révoquer',
+    revoked: 'Lien révoqué',
+    revokeFailed: 'Révocation impossible',
+    title: 'Partages',
+    subtitle: 'Liens publics vers vos fichiers, avec expiration et limite de téléchargements.',
+    shareFile: 'Partager un fichier',
+    empty: 'Aucun lien de partage',
+    emptyText:
+      'Depuis la page Fichiers, ouvrez le menu d’un fichier ou d’un dossier et choisissez « Partager par lien ».',
+    browse: 'Parcourir mes fichiers',
+    expires: (when: string) => `Expire ${when}`,
+    expiredAt: (when: string) => `Expiré ${when}`,
+    noExpiry: 'Sans expiration',
+    downloads: (count: number, max: number | null) =>
+      `${count}${max !== null ? ` / ${max}` : ''} téléchargement${count > 1 ? 's' : ''}`,
+    created: (when: string) => `Créé ${when}`,
+    copyLink: 'Copier le lien',
+    openLink: 'Ouvrir le lien',
+    open: 'Ouvrir',
+  },
+  en: {
+    active: 'Active',
+    exhausted: 'Used up',
+    expired: 'Expired',
+    revokeTitle: 'Revoke this link?',
+    revokeText: (name: string) => `The link to “${name}” will stop working immediately.`,
+    revoke: 'Revoke',
+    revoked: 'Link revoked',
+    revokeFailed: 'Could not revoke',
+    title: 'Shares',
+    subtitle: 'Public links to your files, with expiry and download limits.',
+    shareFile: 'Share a file',
+    empty: 'No share links',
+    emptyText: 'From the Files page, open the menu of a file or folder and choose “Share via link”.',
+    browse: 'Browse my files',
+    expires: (when: string) => `Expires ${when}`,
+    expiredAt: (when: string) => `Expired ${when}`,
+    noExpiry: 'No expiry',
+    downloads: (count: number, max: number | null) =>
+      `${count}${max !== null ? ` / ${max}` : ''} download${count === 1 ? '' : 's'}`,
+    created: (when: string) => `Created ${when}`,
+    copyLink: 'Copy link',
+    openLink: 'Open link',
+    open: 'Open',
+  },
+});
+
 function shareState(share: Share): { label: string; tone: 'good' | 'neutral' | 'warning' } {
-  if (share.active) return { label: 'Actif', tone: 'good' };
+  const t = messagesFor(messages);
+  if (share.active) return { label: t.active, tone: 'good' };
   if (share.maxDownloads !== null && share.downloadCount >= share.maxDownloads)
-    return { label: 'Épuisé', tone: 'warning' };
-  return { label: 'Expiré', tone: 'neutral' };
+    return { label: t.exhausted, tone: 'warning' };
+  return { label: t.expired, tone: 'neutral' };
 }
 
 export function SharesPage() {
   const { data: me } = useMe();
+  const t = useMessages(messages);
   const queryClient = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -31,29 +88,29 @@ export function SharesPage() {
 
   const revoke = async (share: Share) => {
     const { confirmed } = await confirm({
-      title: 'Révoquer ce lien ?',
-      message: `Le lien vers « ${share.name} » cessera immédiatement de fonctionner.`,
-      confirmLabel: 'Révoquer',
+      title: t.revokeTitle,
+      message: t.revokeText(share.name),
+      confirmLabel: t.revoke,
       danger: true,
     });
     if (!confirmed) return;
     try {
       await api.revokeShare(share.id);
-      toast.success('Lien révoqué');
+      toast.success(t.revoked);
       void queryClient.invalidateQueries({ queryKey: queryKeys.shares });
     } catch (error) {
-      toast.error('Révocation impossible', error instanceof ApiError ? error.message : undefined);
+      toast.error(t.revokeFailed, error instanceof ApiError ? error.message : undefined);
     }
   };
 
   return (
     <>
       <PageHeader
-        title="Partages"
-        description="Liens publics vers vos fichiers, avec expiration et limite de téléchargements."
+        title={t.title}
+        description={t.subtitle}
         actions={
           <Link to="/files" className={buttonClasses('secondary')}>
-            <Link2 className="size-4" /> Partager un fichier
+            <Link2 className="size-4" /> {t.shareFile}
           </Link>
         }
       />
@@ -67,11 +124,11 @@ export function SharesPage() {
         ) : shares.length === 0 ? (
           <EmptyState
             icon={<Link2 />}
-            title="Aucun lien de partage"
-            description="Depuis la page Fichiers, ouvrez le menu d’un fichier ou d’un dossier et choisissez « Partager par lien »."
+            title={t.empty}
+            description={t.emptyText}
             action={
               <Link to="/files" className={buttonClasses('primary')}>
-                Parcourir mes fichiers
+                {t.browse}
               </Link>
             }
           />
@@ -104,37 +161,35 @@ export function SharesPage() {
                           <Clock className="size-3.5" />
                           {share.expiresAt
                             ? share.expiresAt > Date.now()
-                              ? `Expire ${relativeTime(share.expiresAt)}`
-                              : `Expiré ${relativeTime(share.expiresAt)}`
-                            : 'Sans expiration'}
+                              ? t.expires(relativeTime(share.expiresAt))
+                              : t.expiredAt(relativeTime(share.expiresAt))
+                            : t.noExpiry}
                         </span>
                         <span className="inline-flex items-center gap-1 tabular-nums">
                           <Download className="size-3.5" />
-                          {share.downloadCount}
-                          {share.maxDownloads !== null && ` / ${share.maxDownloads}`} téléchargement
-                          {share.downloadCount > 1 ? 's' : ''}
+                          {t.downloads(share.downloadCount, share.maxDownloads)}
                         </span>
-                        <span>Créé {relativeTime(share.createdAt)}</span>
+                        <span>{t.created(relativeTime(share.createdAt))}</span>
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 sm:shrink-0">
                     {share.active && (
                       <>
-                        <CopyButton value={share.url} label="Copier le lien" />
+                        <CopyButton value={share.url} label={t.copyLink} />
                         <a
                           href={share.url}
                           target="_blank"
                           rel="noreferrer"
                           className={buttonClasses('ghost', 'sm')}
-                          aria-label="Ouvrir le lien"
-                          title="Ouvrir"
+                          aria-label={t.openLink}
+                          title={t.open}
                         >
                           <ExternalLink className="size-4" />
                         </a>
                       </>
                     )}
-                    <IconButton label="Révoquer" size="sm" tone="danger" onClick={() => revoke(share)}>
+                    <IconButton label={t.revoke} size="sm" tone="danger" onClick={() => revoke(share)}>
                       <Trash2 className="size-4" />
                     </IconButton>
                   </div>

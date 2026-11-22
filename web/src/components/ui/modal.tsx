@@ -1,6 +1,8 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '../../lib/cn.ts';
+import { useMessages } from '../../lib/i18n.tsx';
+import { commonMessages } from '../../lib/messages.ts';
 import { IconButton } from './button.tsx';
 
 const widths = { sm: '26rem', md: '32rem', lg: '40rem', xl: '52rem' } as const;
@@ -31,6 +33,7 @@ interface ModalProps {
 
 /** Boîte de dialogue modale native (<dialog>) : focus piégé, Échap, couche supérieure. */
 export function Modal({ open, onClose, title, description, icon, children, footer, width = 'md', locked }: ModalProps) {
+  const c = useMessages(commonMessages);
   const ref = useDialog(open);
   return (
     <dialog
@@ -60,7 +63,7 @@ export function Modal({ open, onClose, title, description, icon, children, foote
               </h2>
               {description && <p className="mt-1 text-sm text-ink-3">{description}</p>}
             </div>
-            <IconButton label="Fermer" size="sm" onClick={onClose} disabled={locked} className="-mr-2 -mt-1">
+            <IconButton label={c.close} size="sm" onClick={onClose} disabled={locked} className="-mr-2 -mt-1">
               <X className="size-4" />
             </IconButton>
           </div>

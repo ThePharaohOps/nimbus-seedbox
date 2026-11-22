@@ -7,11 +7,40 @@ import { Button } from '../components/ui/button.tsx';
 import { Banner } from '../components/ui/feedback.tsx';
 import { Field, PasswordInput } from '../components/ui/form.tsx';
 import { ApiError, api } from '../lib/api.ts';
+import { defineMessages, useMessages } from '../lib/i18n.tsx';
 import { queryKeys } from '../lib/queries.ts';
 import type { User } from '../lib/types.ts';
 
+const messages = defineMessages({
+  fr: {
+    mismatch: 'Les deux nouveaux mots de passe ne correspondent pas.',
+    failed: 'Modification impossible',
+    welcome: (name: string) => `Bienvenue, ${name}`,
+    intro: 'Pour sécuriser votre compte, remplacez le mot de passe temporaire par un mot de passe personnel.',
+    temporary: 'Mot de passe temporaire',
+    newPassword: 'Nouveau mot de passe',
+    confirmation: 'Confirmation',
+    noMatch: 'Les mots de passe ne correspondent pas',
+    submit: 'Enregistrer et continuer',
+    logout: 'Se déconnecter',
+  },
+  en: {
+    mismatch: 'The two new passwords do not match.',
+    failed: 'Could not change the password',
+    welcome: (name: string) => `Welcome, ${name}`,
+    intro: 'To secure your account, replace the temporary password with a personal one.',
+    temporary: 'Temporary password',
+    newPassword: 'New password',
+    confirmation: 'Confirm password',
+    noMatch: 'The passwords do not match',
+    submit: 'Save and continue',
+    logout: 'Sign out',
+  },
+});
+
 export function ForcePasswordChange({ user }: { user: User }) {
   const queryClient = useQueryClient();
+  const t = useMessages(messages);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -21,13 +50,13 @@ export function ForcePasswordChange({ user }: { user: User }) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (next !== confirm) return setError('Les deux nouveaux mots de passe ne correspondent pas.');
+    if (next !== confirm) return setError(t.mismatch);
     setBusy(true);
     try {
       await api.changePassword(current, next);
       await queryClient.invalidateQueries({ queryKey: queryKeys.me });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Modification impossible');
+      setError(err instanceof ApiError ? err.message : t.failed);
     } finally {
       setBusy(false);
     }
@@ -40,14 +69,12 @@ export function ForcePasswordChange({ user }: { user: User }) {
           <div className="mb-5 flex size-12 items-center justify-center rounded-2xl border border-line bg-surface text-brand-ink shadow-card">
             <KeyRound className="size-6" />
           </div>
-          <h2 className="text-2xl font-semibold tracking-tight">Bienvenue, {user.username}</h2>
-          <p className="mt-1.5 text-sm text-ink-3">
-            Pour sécuriser votre compte, remplacez le mot de passe temporaire par un mot de passe personnel.
-          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">{t.welcome(user.username)}</h2>
+          <p className="mt-1.5 text-sm text-ink-3">{t.intro}</p>
         </div>
         {error && <Banner tone="critical">{error}</Banner>}
         <div className="space-y-4">
-          <Field label="Mot de passe temporaire">
+          <Field label={t.temporary}>
             {(id) => (
               <PasswordInput
                 id={id}
@@ -58,7 +85,7 @@ export function ForcePasswordChange({ user }: { user: User }) {
               />
             )}
           </Field>
-          <Field label="Nouveau mot de passe">
+          <Field label={t.newPassword}>
             {(id) => (
               <div className="space-y-2">
                 <PasswordInput
@@ -71,10 +98,7 @@ export function ForcePasswordChange({ user }: { user: User }) {
               </div>
             )}
           </Field>
-          <Field
-            label="Confirmation"
-            error={confirm && next !== confirm ? 'Les mots de passe ne correspondent pas' : null}
-          >
+          <Field label={t.confirmation} error={confirm && next !== confirm ? t.noMatch : null}>
             {(id, describedBy) => (
               <PasswordInput
                 id={id}
@@ -95,7 +119,7 @@ export function ForcePasswordChange({ user }: { user: User }) {
           loading={busy}
           disabled={!current || next.length < 10 || next !== confirm}
         >
-          Enregistrer et continuer
+          {t.submit}
         </Button>
         <button
           type="button"
@@ -105,7 +129,7 @@ export function ForcePasswordChange({ user }: { user: User }) {
             queryClient.setQueryData(queryKeys.me, null);
           }}
         >
-          <LogOut className="size-4" /> Se déconnecter
+          <LogOut className="size-4" /> {t.logout}
         </button>
       </form>
     </AuthLayout>

@@ -17,6 +17,12 @@ import type {
   Tracker,
   User,
 } from './types.ts';
+import { defineMessages, getLang, messagesFor } from './i18n.tsx';
+
+const messages = defineMessages({
+  fr: { network: 'Connexion au serveur impossible', status: (code: number) => `Erreur ${code}` },
+  en: { network: 'Unable to reach the server', status: (code: number) => `Error ${code}` },
+});
 
 export interface TrackerReplacePreview {
   torrents: number;
@@ -55,7 +61,8 @@ export function onApiError(listener: ErrorListener): () => void {
 }
 
 async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  // La langue choisie dans l'interface : le serveur traduit ses messages d'erreur.
+  const headers: Record<string, string> = { Accept: 'application/json', 'X-Nimbus-Lang': getLang() };
   let payload: BodyInit | undefined;
   if (body instanceof FormData) {
     payload = body;
@@ -70,11 +77,15 @@ async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: stri
   try {
     response = await fetch(url, { method, headers, body: payload, credentials: 'same-origin' });
   } catch {
-    throw new ApiError('Connexion au serveur impossible', 0, 'NETWORK_ERROR');
+    throw new ApiError(messagesFor(messages).network, 0, 'NETWORK_ERROR');
   }
   const data = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
   if (!response.ok) {
-    const error = new ApiError(data?.message ?? `Erreur ${response.status}`, response.status, data?.error ?? 'ERROR');
+    const error = new ApiError(
+      data?.message ?? messagesFor(messages).status(response.status),
+      response.status,
+      data?.error ?? 'ERROR',
+    );
     for (const listener of listeners) listener(error, url);
     throw error;
   }
