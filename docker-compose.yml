@@ -1,0 +1,124 @@
+# Nimbus Seedbox — pile complète.
+#
+#   Internet ──► reverse proxy TLS (nginx/Caddy) ──► app (panneau, 127.0.0.1:8080)
+#                                                     │  réseau « backend » interne
+#                                                     ▼  (aucun accès Internet)
+#                                                  qbittorrent ──► pairs BitTorrent
+#
+# La WebUI de qBittorrent n'est JAMAIS publiée : seul le panneau y accède.
+# Démarrage : ./scripts/install.sh (génère .env), puis `docker compose up -d`.
+
+name: nimbus
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  # Écrit/actualise qBittorrent.conf (identifiants PBKDF2, réglages sûrs) avant le
+  # démarrage de qBittorrent. Aucun réseau, système de fichiers en lecture seule.
+  qbittorrent-init:
+    image: nimbus-seedbox:${NIMBUS_VERSION:-latest}
+    build: .
+    user: '${PUID:-1000}:${PGID:-1000}'
+    command: ['node', 'server/dist/cli.js', 'qbt-init']
+    environment:
+      QBT_CONFIG_DIR: /qbt-config
+      QBT_USERNAME: ${QBT_USERNAME:-nimbus}
+      QBT_PASSWORD: ${QBT_PASSWORD:?QBT_PASSWORD manquant — lancez ./scripts/install.sh}
+      TORRENT_PORT: ${TORRENT_PORT:-6881}
+      # Vide : aucune liaison d'interface (l'option WARP impose « CloudflareWARP »).
+      QBT_NETWORK_INTERFACE: ''
+    volumes:
+      - ./data/qbittorrent:/qbt-config
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: 'no'
+    logging: *logging
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:5.3.0_v2.1.2-ls488
+    restart: unless-stopped
+    depends_on:
+      qbittorrent-init:
+        condition: service_completed_successfully
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Paris}
+      WEBUI_PORT: 8080
+      TORRENTING_PORT: ${TORRENT_PORT:-6881}
+    volumes:
+      - ./data/qbittorrent:/config
+      - ${DOWNLOADS_PATH:-./data/downloads}:/downloads
+    ports:
+      # Port BitTorrent entrant (pairs). Ce n'est PAS l'interface web.
+      - '${TORRENT_BIND_IP:-0.0.0.0}:${TORRENT_PORT:-6881}:${TORRENT_PORT:-6881}/tcp'
+      - '${TORRENT_BIND_IP:-0.0.0.0}:${TORRENT_PORT:-6881}:${TORRENT_PORT:-6881}/udp'
+    networks: [backend, egress]
+    security_opt: ['no-new-privileges:true']
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v2/app/version | grep -qE '^(200|401|403)$'",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 30s
+    logging: *logging
+
+  app:
+    image: nimbus-seedbox:${NIMBUS_VERSION:-latest}
+    build: .
+    restart: unless-stopped
+    user: '${PUID:-1000}:${PGID:-1000}'
+    depends_on:
+      qbittorrent:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      PUBLIC_URL: ${PUBLIC_URL:?PUBLIC_URL manquant — lancez ./scripts/install.sh}
+      APP_NAME: ${APP_NAME:-Nimbus}
+      APP_SECRET: ${APP_SECRET:?APP_SECRET manquant — lancez ./scripts/install.sh}
+      QBT_URL: http://qbittorrent:8080
+      QBT_USERNAME: ${QBT_USERNAME:-nimbus}
+      QBT_PASSWORD: ${QBT_PASSWORD:?QBT_PASSWORD manquant}
+      TORRENT_PORT: ${TORRENT_PORT:-6881}
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-admin}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,uniquelocal}
+      SESSION_IDLE_HOURS: ${SESSION_IDLE_HOURS:-24}
+      SESSION_MAX_DAYS: ${SESSION_MAX_DAYS:-7}
+      SHARES_ENABLED: ${SHARES_ENABLED:-true}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-90}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - ./data/app:/data
+      - ${DOWNLOADS_PATH:-./data/downloads}:/downloads
+    ports:
+      # Lié à 127.0.0.1 : le panneau n'est joignable qu'à travers le reverse proxy TLS.
+      - '${PANEL_BIND:-127.0.0.1}:${PANEL_PORT:-8080}:8080'
+    networks: [frontend, backend]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+    logging: *logging
+
+networks:
+  frontend: {}
+  backend:
+    internal: true
+  egress: {}

@@ -1,0 +1,10 @@
+# Développement : expose la WebUI de qBittorrent sur 127.0.0.1:8081 pour que le
+# serveur lancé avec `npm run dev` puisse s'y connecter. Ne pas utiliser en production.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d qbittorrent
+
+services:
+  qbittorrent:
+    ports: !override
+      - '127.0.0.1:8081:8080'
+    networks: !override [egress]

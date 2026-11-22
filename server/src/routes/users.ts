@@ -1,0 +1,162 @@
+import fs from 'node:fs';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AppContext } from '../context.ts';
+import { transaction } from '../db.ts';
+import { HttpError, badRequest, conflict, notFound, parse } from '../errors.ts';
+import { hashPassword, passwordPolicyError } from '../lib/password.ts';
+import { currentUser, requireAdmin } from '../plugins/auth.ts';
+import { USERNAME_RE, categoryFor, toPublicUser, type UserRow } from '../services/users.ts';
+
+const CreateBody = z.object({
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(USERNAME_RE, 'Nom d’utilisateur invalide : 3 à 32 caractères parmi a-z, 0-9, « . », « _ » et « - »'),
+  password: z.string().max(256),
+  role: z.enum(['admin', 'user']).default('user'),
+  quotaBytes: z.number().int().positive().nullable().default(null),
+});
+
+const UpdateBody = z
+  .object({
+    role: z.enum(['admin', 'user']).optional(),
+    disabled: z.boolean().optional(),
+    quotaBytes: z.number().int().positive().nullable().optional(),
+    password: z.string().max(256).optional(),
+    resetTwoFactor: z.literal(true).optional(),
+  })
+  .strict();
+
+const IdParams = z.object({ id: z.coerce.number().int().positive() });
+
+export async function userRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
+  const { users, sessions, audit, files, qbt, sync } = ctx;
+  app.addHook('preHandler', requireAdmin);
+
+  function usageOf(user: UserRow) {
+    const torrents = sync.list(categoryFor(user.username));
+    return { torrents: torrents.length, bytes: torrents.reduce((sum, t) => sum + (t.size ?? 0), 0) };
+  }
+
+  const view = (user: UserRow) => ({ ...toPublicUser(user), usage: usageOf(user) });
+
+  app.get('/', async () => ({ users: users.list().map(view) }));
+
+  app.post('/', async (request) => {
+    const body = parse(CreateBody, request.body);
+    if (users.findByUsername(body.username)) throw conflict('Ce nom d’utilisateur est déjà pris');
+    const policy = passwordPolicyError(body.password, body.username);
+    if (policy) throw badRequest(policy, 'WEAK_PASSWORD');
+    const user = users.create({
+      username: body.username,
+      passwordHash: await hashPassword(body.password),
+      role: body.role,
+      quotaBytes: body.quotaBytes,
+      mustChangePassword: true,
+    });
+    await files.ensureUserDir(user.username);
+    if (sync.connected)
+      await qbt.ensureCategory(categoryFor(user.username), files.toQbtPath(files.userDir(user.username)));
+    const actor = currentUser(request);
+    audit.record({
+      action: 'user.created',
+      userId: actor.id,
+      username: actor.username,
+      ip: request.ip,
+      target: user.username,
+      details: { role: user.role },
+    });
+    return { user: view(user) };
+  });
+
+  app.patch('/:id', async (request) => {
+    const { id } = parse(IdParams, request.params);
+    const body = parse(UpdateBody, request.body);
+    const actor = currentUser(request);
+    const user = users.findById(id);
+    if (!user) throw notFound('Utilisateur introuvable');
+
+    const demoting = body.role === 'user' && user.role === 'admin';
+    const disabling = body.disabled === true && !user.disabled;
+    if (user.id === actor.id && (demoting || disabling)) {
+      throw badRequest('Vous ne pouvez pas retirer vos propres droits ni désactiver votre compte');
+    }
+    if ((demoting || (disabling && user.role === 'admin')) && users.countActiveAdmins() <= 1) {
+      throw badRequest('Il doit rester au moins un administrateur actif');
+    }
+
+    const changes: string[] = [];
+    let passwordHash: string | undefined;
+    if (body.password !== undefined) {
+      const policy = passwordPolicyError(body.password, user.username);
+      if (policy) throw badRequest(policy, 'WEAK_PASSWORD');
+      passwordHash = await hashPassword(body.password);
+      changes.push('password');
+    }
+    transaction(ctx.db, () => {
+      users.update(user.id, {
+        role: body.role,
+        disabled: body.disabled === undefined ? undefined : body.disabled ? 1 : 0,
+        quota_bytes: body.quotaBytes,
+        ...(passwordHash
+          ? { password_hash: passwordHash, must_change_password: 1, password_changed_at: Date.now() }
+          : {}),
+        ...(body.resetTwoFactor ? { totp_secret: null, totp_pending_secret: null, totp_last_step: 0 } : {}),
+      });
+      if (body.resetTwoFactor) users.replaceRecoveryCodes(user.id, []);
+    });
+    if (body.role !== undefined && body.role !== user.role) changes.push('role');
+    if (body.disabled !== undefined && Boolean(user.disabled) !== body.disabled)
+      changes.push(body.disabled ? 'disabled' : 'enabled');
+    if (body.quotaBytes !== undefined) changes.push('quota');
+    if (body.resetTwoFactor) changes.push('2fa_reset');
+    // Toute modification sensible déconnecte l'utilisateur concerné.
+    if (passwordHash || disabling || demoting || body.resetTwoFactor) sessions.revokeAllForUser(user.id);
+    audit.record({
+      action: 'user.updated',
+      userId: actor.id,
+      username: actor.username,
+      ip: request.ip,
+      target: user.username,
+      details: { changes },
+    });
+    return { user: view(users.findById(user.id)!) };
+  });
+
+  /** Supprime le compte ET ses données (torrents + fichiers). Pour les conserver : désactiver. */
+  app.delete('/:id', async (request) => {
+    const { id } = parse(IdParams, request.params);
+    const actor = currentUser(request);
+    const user = users.findById(id);
+    if (!user) throw notFound('Utilisateur introuvable');
+    if (user.id === actor.id) throw badRequest('Vous ne pouvez pas supprimer votre propre compte');
+    if (user.role === 'admin' && !user.disabled && users.countActiveAdmins() <= 1) {
+      throw badRequest('Il doit rester au moins un administrateur actif');
+    }
+    const category = categoryFor(user.username);
+    if (!sync.connected) {
+      throw new HttpError(
+        503,
+        'qBittorrent est indisponible : impossible de supprimer les torrents de ce compte',
+        'QBITTORRENT_DOWN',
+      );
+    }
+    const hashes = sync.list(category).map((t) => t.hash);
+    if (hashes.length) await qbt.deleteTorrents(hashes, true);
+    await qbt.removeCategory(category).catch(() => undefined);
+    await fs.promises.rm(files.userDir(user.username), { recursive: true, force: true });
+    users.delete(user.id);
+    void sync.refresh();
+    audit.record({
+      action: 'user.deleted',
+      userId: actor.id,
+      username: actor.username,
+      ip: request.ip,
+      target: user.username,
+      details: { torrents: hashes.length },
+    });
+    return { ok: true };
+  });
+}

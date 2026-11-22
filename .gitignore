@@ -1,0 +1,23 @@
+# Dépendances et builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Données et secrets : ne JAMAIS publier
+data/
+.env
+.env.*
+!.env.example
+!.env.dev.example
+
+# Journaux et fichiers système / éditeurs
+*.log
+.DS_Store
+.idea/
+.vscode/
+.claude/
+
+# Archives
+*.zip
+*.tar.gz

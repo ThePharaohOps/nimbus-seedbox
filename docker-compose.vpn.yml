@@ -1,0 +1,42 @@
+# Option VPN : tout le trafic BitTorrent passe par Gluetun, avec coupe-circuit intégré
+# (si le tunnel tombe, qBittorrent n'a plus aucun accès réseau).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
+#
+# Renseignez VPN_SERVICE_PROVIDER et les identifiants de votre fournisseur dans .env.
+# Liste des fournisseurs et variables : https://github.com/qdm12/gluetun-wiki
+
+services:
+  gluetun:
+    image: qmcgaw/gluetun:v3.41.3
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      VPN_SERVICE_PROVIDER: ${VPN_SERVICE_PROVIDER:?VPN_SERVICE_PROVIDER manquant}
+      VPN_TYPE: ${VPN_TYPE:-wireguard}
+      WIREGUARD_PRIVATE_KEY: ${WIREGUARD_PRIVATE_KEY:-}
+      WIREGUARD_ADDRESSES: ${WIREGUARD_ADDRESSES:-}
+      OPENVPN_USER: ${OPENVPN_USER:-}
+      OPENVPN_PASSWORD: ${OPENVPN_PASSWORD:-}
+      SERVER_COUNTRIES: ${VPN_SERVER_COUNTRIES:-}
+      VPN_PORT_FORWARDING: ${VPN_PORT_FORWARDING:-off}
+      # Autorise uniquement le panneau à joindre la WebUI de qBittorrent depuis le réseau Docker.
+      FIREWALL_INPUT_PORTS: '8080'
+      TZ: ${TZ:-Europe/Paris}
+    networks: [backend, egress]
+    security_opt: ['no-new-privileges:true']
+
+  qbittorrent:
+    network_mode: 'service:gluetun'
+    networks: !reset []
+    ports: !reset []
+    depends_on:
+      gluetun:
+        condition: service_healthy
+
+  app:
+    environment:
+      QBT_URL: http://gluetun:8080
+      PRIVACY_MODE: vpn

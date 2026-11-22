@@ -1,0 +1,69 @@
+# Option WARP (gratuite) : tout le trafic de qBittorrent sort par Cloudflare WARP, avec
+# le client officiel de Cloudflare. Les pairs et les trackers voient une IP Cloudflare,
+# jamais celle du serveur.
+#
+#   Coupe-circuit : qBittorrent (uid 1000) partage le réseau du conteneur « warp », dont
+#   les règles nftables n'autorisent sa sortie QUE par le tunnel. Si WARP tombe,
+#   qBittorrent n'a plus aucun accès à Internet.
+#   Limite : WARP n'accepte pas de connexions entrantes (pas de redirection de port).
+#
+# Activée en permanence par COMPOSE_FILE dans .env :
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.warp.yml
+# Un simple `docker compose up -d` l'inclut donc toujours (pas de démarrage sans WARP
+# par oubli d'un -f).
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+services:
+  warp:
+    image: nimbus-warp:${WARP_VERSION:-2026.8.2115.0}
+    build:
+      context: ./deploy/warp
+      args:
+        WARP_VERSION: ${WARP_VERSION:-2026.8.2115.0}
+        # Empreinte de la clé du dépôt pkg.cloudflareclient.com (relevée le 2026-11-22).
+        WARP_KEY_FINGERPRINT: C068A2B5771775193CBE1F2F6E2DD2174FA1C3BA
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: 1
+    environment:
+      WEBUI_PORT: 8080
+    volumes:
+      # Enregistrement de l'appareil WARP (conservé entre les redémarrages).
+      - ./data/warp:/var/lib/cloudflare-warp
+      # État du tunnel (status.json, mis à jour toutes les 30 s), lu par le panneau.
+      - ./data/warp-status:/nimbus-status
+    # « backend » : le panneau joint la WebUI de qBittorrent ; « egress » : Internet.
+    networks: [backend, egress]
+    security_opt: ['no-new-privileges:true']
+    stop_grace_period: 20s
+    logging: *logging
+
+  # qBittorrent n'ouvre ses sockets que sur le tunnel (2e protection contre les fuites,
+  # et sans cela le DHT partirait avec l'adresse des interfaces Docker).
+  qbittorrent-init:
+    environment:
+      QBT_NETWORK_INTERFACE: CloudflareWARP
+
+  qbittorrent:
+    network_mode: 'service:warp'
+    networks: !reset []
+    ports: !reset []
+    depends_on:
+      warp:
+        condition: service_healthy
+
+  app:
+    environment:
+      QBT_URL: http://warp:8080
+      PRIVACY_MODE: warp
+      WARP_STATUS_FILE: /warp-status/status.json
+    volumes:
+      - ./data/warp-status:/warp-status:ro

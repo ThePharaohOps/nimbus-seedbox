@@ -1,0 +1,134 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export type Database = DatabaseSync;
+
+/**
+ * Migrations versionnées (PRAGMA user_version). Ne jamais modifier une migration déjà
+ * publiée : en ajouter une nouvelle à la fin du tableau.
+ */
+const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE users (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    username            TEXT    NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash       TEXT    NOT NULL,
+    role                TEXT    NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
+    disabled            INTEGER NOT NULL DEFAULT 0,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    totp_secret         TEXT,
+    totp_pending_secret TEXT,
+    totp_last_step      INTEGER NOT NULL DEFAULT 0,
+    quota_bytes         INTEGER,
+    created_at          INTEGER NOT NULL,
+    updated_at          INTEGER NOT NULL,
+    password_changed_at INTEGER NOT NULL,
+    last_login_at       INTEGER,
+    last_login_ip       TEXT
+  );
+
+  CREATE TABLE recovery_codes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT    NOT NULL,
+    used_at   INTEGER
+  );
+  CREATE INDEX recovery_codes_user ON recovery_codes(user_id);
+
+  CREATE TABLE sessions (
+    id           TEXT    PRIMARY KEY,          -- SHA-256 du jeton (le jeton brut n'est jamais stocké)
+    public_id    TEXT    NOT NULL UNIQUE,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    expires_at   INTEGER NOT NULL,
+    ip           TEXT,
+    user_agent   TEXT
+  );
+  CREATE INDEX sessions_user ON sessions(user_id);
+  CREATE INDEX sessions_expires ON sessions(expires_at);
+
+  CREATE TABLE shares (
+    id               TEXT    PRIMARY KEY,
+    token_hash       TEXT    NOT NULL UNIQUE,
+    token_enc        TEXT    NOT NULL,          -- jeton chiffré (AES-256-GCM) pour pouvoir recopier le lien
+    user_id          INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    path             TEXT    NOT NULL,
+    name             TEXT    NOT NULL,
+    is_dir           INTEGER NOT NULL DEFAULT 0,
+    created_at       INTEGER NOT NULL,
+    expires_at       INTEGER,
+    max_downloads    INTEGER,
+    download_count   INTEGER NOT NULL DEFAULT 0,
+    last_download_at INTEGER
+  );
+  CREATE INDEX shares_user ON shares(user_id);
+
+  CREATE TABLE audit_log (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts       INTEGER NOT NULL,
+    user_id  INTEGER,
+    username TEXT,
+    action   TEXT    NOT NULL,
+    target   TEXT,
+    ip       TEXT,
+    details  TEXT
+  );
+  CREATE INDEX audit_ts ON audit_log(ts);
+  `,
+];
+
+function migrate(db: DatabaseSync): void {
+  const row = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  for (let version = row.user_version; version < MIGRATIONS.length; version++) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(MIGRATIONS[version]!);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+export function openDatabase(file: string): DatabaseSync {
+  if (file !== ':memory:') {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  }
+  const db = new DatabaseSync(file);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA synchronous = NORMAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
+  `);
+  migrate(db);
+  if (file !== ':memory:') {
+    // La base contient des empreintes de mots de passe et des secrets chiffrés : lecture
+    // réservée au propriétaire.
+    for (const f of [file, `${file}-wal`, `${file}-shm`]) {
+      try {
+        fs.chmodSync(f, 0o600);
+      } catch {
+        /* fichier absent : rien à faire */
+      }
+    }
+  }
+  return db;
+}
+
+/** Exécute `fn` dans une transaction. */
+export function transaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}

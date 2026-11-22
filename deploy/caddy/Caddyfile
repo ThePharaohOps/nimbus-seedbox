@@ -1,0 +1,32 @@
+# HTTPS automatique (Let's Encrypt) devant le panneau Nimbus.
+# Les en-têtes de sécurité (CSP, HSTS, etc.) sont émis par l'application elle-même.
+{
+	email {$ACME_EMAIL}
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	request_body {
+		max_size 600MB
+	}
+
+	header -Server
+
+	reverse_proxy app:8080 {
+		# Streaming vidéo et gros téléchargements : transmission immédiate, sans tampon.
+		flush_interval -1
+		transport http {
+			read_timeout 1h
+			write_timeout 1h
+		}
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

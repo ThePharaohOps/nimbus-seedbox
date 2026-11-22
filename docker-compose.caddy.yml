@@ -1,0 +1,31 @@
+# Option HTTPS automatique pour un serveur dédié SANS reverse proxy existant :
+# Caddy obtient et renouvelle seul le certificat Let's Encrypt.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.caddy.yml up -d
+#
+# Prérequis : DOMAIN (et idéalement ACME_EMAIL) dans .env, DNS pointant vers le serveur,
+# ports 80 et 443 libres. PUBLIC_URL doit valoir https://<DOMAIN>.
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN manquant}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy/data:/data
+      - ./data/caddy/config:/config
+    networks: [frontend]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
+
+  app:
+    ports: !reset []

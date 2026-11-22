@@ -1,0 +1,27 @@
+{
+  "name": "nimbus-seedbox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Seedbox auto-hébergée, sécurisée et élégante : un panneau web moderne pour piloter qBittorrent.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24.7.0"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w web && npm run build -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm test -w server",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "smoke": "node scripts/smoke-test.mjs"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.1"
+  }
+}
