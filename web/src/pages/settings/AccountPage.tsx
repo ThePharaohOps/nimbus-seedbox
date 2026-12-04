@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { KeyRound } from 'lucide-react';
+import { Download, KeyRound, Magnet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { LanguageSwitch } from '../../components/LanguageSwitch.tsx';
 import { Avatar } from '../../components/layout/AppShell.tsx';
@@ -12,6 +12,13 @@ import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { formatBytes, formatDate } from '../../lib/format.ts';
 import { defineMessages, useMessages } from '../../lib/i18n.tsx';
+import {
+  canHandleMagnets,
+  isStandalone,
+  promptInstall,
+  registerMagnetHandler,
+  useCanInstall,
+} from '../../lib/install.ts';
 import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useMe } from '../../lib/queries.ts';
 
@@ -55,6 +62,80 @@ const messages = defineMessages({
     update: 'Update',
   },
 });
+
+const appMessages = defineMessages({
+  fr: {
+    title: 'Application et liens magnet',
+    text: 'Installez le panneau comme une application et ouvrez-y directement les liens magnet.',
+    install: 'Installer l’application',
+    installed: 'Application installée',
+    installHint:
+      'Pour l’installer : menu du navigateur › « Installer » ou « Ajouter à l’écran d’accueil » (Safari : Partager › « Sur l’écran d’accueil »).',
+    alreadyInstalled: 'Vous utilisez déjà l’application installée.',
+    magnets: 'Ouvrir les liens magnet avec Nimbus',
+    magnetsAsked: 'Confirmez dans votre navigateur',
+    magnetsAskedText: 'Les liens magnet ouvriront ensuite la fenêtre d’ajout, pré-remplie.',
+    magnetsFailed: 'Votre navigateur a refusé (une connexion HTTPS est nécessaire).',
+    magnetsUnsupported: 'Votre navigateur ne permet pas de choisir l’application des liens magnet.',
+  },
+  en: {
+    title: 'App and magnet links',
+    text: 'Install the panel as an app and open magnet links directly in it.',
+    install: 'Install the app',
+    installed: 'App installed',
+    installHint:
+      'To install it: browser menu › “Install” or “Add to Home Screen” (Safari: Share › “Add to Home Screen”).',
+    alreadyInstalled: 'You are already using the installed app.',
+    magnets: 'Open magnet links with Nimbus',
+    magnetsAsked: 'Confirm in your browser',
+    magnetsAskedText: 'Magnet links will then open the add dialog, pre-filled.',
+    magnetsFailed: 'Your browser refused (an HTTPS connection is required).',
+    magnetsUnsupported: 'Your browser does not let you choose the app for magnet links.',
+  },
+});
+
+/** Installation (PWA) et ouverture des liens magnet par le panneau. */
+function AppPanel() {
+  const t = useMessages(appMessages);
+  const toast = useToast();
+  const canInstall = useCanInstall();
+  const standalone = isStandalone();
+
+  const handleMagnets = () => {
+    try {
+      registerMagnetHandler();
+      toast.info(t.magnetsAsked, t.magnetsAskedText);
+    } catch {
+      toast.error(t.magnetsFailed);
+    }
+  };
+
+  return (
+    <Panel title={t.title} description={t.text}>
+      <div className="flex flex-wrap gap-2">
+        {canInstall && (
+          <Button
+            icon={<Download className="size-4" />}
+            onClick={async () => {
+              if (await promptInstall()) toast.success(t.installed);
+            }}
+          >
+            {t.install}
+          </Button>
+        )}
+        {canHandleMagnets() && (
+          <Button icon={<Magnet className="size-4" />} onClick={handleMagnets}>
+            {t.magnets}
+          </Button>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-ink-3">
+        {standalone ? t.alreadyInstalled : canInstall ? null : t.installHint}
+        {!canHandleMagnets() && ` ${t.magnetsUnsupported}`}
+      </p>
+    </Panel>
+  );
+}
 
 export function AccountPage() {
   const { data: me } = useMe();
@@ -115,6 +196,8 @@ export function AccountPage() {
           </div>
         </div>
       </Panel>
+
+      <AppPanel />
 
       <Panel title={t.language} description={t.languageText}>
         <LanguageSwitch />

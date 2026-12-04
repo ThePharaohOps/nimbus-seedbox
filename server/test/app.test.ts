@@ -119,6 +119,16 @@ describe('authentification', () => {
     expect((await c.call('GET', '/api/torrents')).statusCode).toBe(200);
   });
 
+  it('sert le manifeste de l’application installable (gestionnaire de liens magnet)', async () => {
+    const res = await app.inject({ method: 'GET', url: '/manifest.webmanifest' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/manifest+json');
+    const manifest = res.json();
+    expect(manifest.name).toBe(ctx.config.appName);
+    expect(manifest.protocol_handlers).toEqual([{ protocol: 'magnet', url: '/torrents?magnet=%s' }]);
+    expect(manifest.icons.some((icon: { purpose: string }) => icon.purpose === 'maskable')).toBe(true);
+  });
+
   it('renvoie les messages d’erreur dans la langue de l’interface', async () => {
     const anonymous = client();
     expect(json(await anonymous.call('GET', '/api/torrents')).message).toBe('Authentification requise');

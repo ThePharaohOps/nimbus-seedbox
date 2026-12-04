@@ -8,7 +8,10 @@ export default defineConfig({
     port: 5173,
     // L'API tourne sur le port 8080 en développement ; on garde l'en-tête Host d'origine
     // pour que les vérifications d'origine (CSRF) restent cohérentes.
-    proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false } },
+    proxy: {
+      '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false },
+      '/manifest.webmanifest': { target: 'http://127.0.0.1:8080', changeOrigin: false },
+    },
   },
   build: {
     target: 'es2022',

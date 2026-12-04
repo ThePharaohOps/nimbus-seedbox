@@ -8,6 +8,7 @@ import Fastify, { LogController, type FastifyInstance, type FastifyServerOptions
 import type { AppContext } from './context.ts';
 import { HttpError } from './errors.ts';
 import { requestLang, translate } from './lib/i18n.ts';
+import { webManifest } from './lib/manifest.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerSecurity } from './plugins/security.ts';
 import { adminRoutes, metaRoutes } from './routes/admin.ts';
@@ -120,6 +121,12 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       await api.register(async (scope) => adminRoutes(scope, ctx), { prefix: '/admin' });
     },
     { prefix: '/api' },
+  );
+
+  // Manifeste de l'application installable (public : nécessaire dès la page de connexion).
+  const manifest = JSON.stringify(webManifest(ctx.config.appName));
+  app.get('/manifest.webmanifest', (_request, reply) =>
+    reply.type('application/manifest+json; charset=utf-8').header('Cache-Control', 'no-cache').send(manifest),
   );
 
   // Interface web (fichiers statiques de Vite) + repli SPA.

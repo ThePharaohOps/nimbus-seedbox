@@ -66,10 +66,13 @@ export function AddTorrentDialog({
   open,
   onClose,
   initialFiles,
+  initialMagnets = '',
 }: {
   open: boolean;
   onClose: () => void;
   initialFiles: File[];
+  /** Liens magnet à pré-remplir (lien magnet ouvert ou partagé vers l'appli). */
+  initialMagnets?: string;
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -89,11 +92,11 @@ export function AddTorrentDialog({
     if (!open) return;
     setFiles(initialFiles);
     setMode(initialFiles.length ? 'file' : 'magnet');
-    setMagnets('');
+    setMagnets(initialMagnets);
     setPaused(false);
     setSequential(false);
     setError(null);
-  }, [open, initialFiles]);
+  }, [open, initialFiles, initialMagnets]);
 
   const addFiles = (list: FileList | File[]) => {
     const accepted = [...list].filter((f) => f.name.toLowerCase().endsWith('.torrent'));

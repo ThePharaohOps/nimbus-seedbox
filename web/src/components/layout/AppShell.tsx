@@ -23,11 +23,12 @@ import {
   X,
 } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
 import { formatSpeed } from '../../lib/format.ts';
 import { defineMessages, LANGUAGES, useLang, useMessages } from '../../lib/i18n.tsx';
+import { magnetsFromParams, SHARE_PARAMS } from '../../lib/install.ts';
 import { commonMessages } from '../../lib/messages.ts';
 import { resetStatsHistory, useMe, useMeta, useStats } from '../../lib/queries.ts';
 import { useTheme, type ThemePreference } from '../../lib/theme.tsx';
@@ -37,9 +38,10 @@ import { PrivacyLine } from '../PrivacyStatus.tsx';
 import { AddTorrentDialog } from '../torrents/AddTorrentDialog.tsx';
 import { IconButton } from '../ui/button.tsx';
 import { Menu } from '../ui/menu.tsx';
+import { useToast } from '../ui/toast.tsx';
 
 interface ShellContextValue {
-  openAddTorrent: (files?: File[]) => void;
+  openAddTorrent: (files?: File[], magnets?: string) => void;
 }
 
 const ShellContext = createContext<ShellContextValue | null>(null);
@@ -79,6 +81,7 @@ const messages = defineMessages({
     openMenu: 'Ouvrir le menu',
     dropTitle: 'Déposez vos fichiers .torrent',
     dropText: 'Ils seront ajoutés à votre espace',
+    noMagnet: 'Aucun lien magnet dans le contenu partagé',
   },
   en: {
     nav: {
@@ -108,6 +111,7 @@ const messages = defineMessages({
     openMenu: 'Open menu',
     dropTitle: 'Drop your .torrent files',
     dropText: 'They will be added to your space',
+    noMagnet: 'No magnet link in the shared content',
   },
 });
 
@@ -380,17 +384,38 @@ export function AppShell() {
   const { data: meta } = useMeta();
   const m = useMessages(messages);
   const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const toast = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [initialFiles, setInitialFiles] = useState<File[]>([]);
+  const [initialMagnets, setInitialMagnets] = useState('');
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
   const appName = meta?.name ?? 'Nimbus';
 
-  const openAddTorrent = useCallback((files: File[] = []) => {
+  const openAddTorrent = useCallback((files: File[] = [], magnets = '') => {
     setInitialFiles(files);
+    setInitialMagnets(magnets);
     setAddOpen(true);
   }, []);
+
+  // Lien magnet ouvert avec le panneau (gestionnaire de liens) ou partagé vers l'appli
+  // installée : la fenêtre d'ajout s'ouvre pré-remplie, l'utilisateur confirme lui-même.
+  useEffect(() => {
+    if (!SHARE_PARAMS.some((key) => params.has(key))) return;
+    const magnets = magnetsFromParams(params);
+    if (magnets.length) openAddTorrent([], magnets.join('\n'));
+    else toast.info(m.noMagnet);
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const key of SHARE_PARAMS) next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [params, setParams, openAddTorrent, toast, m]);
 
   useEffect(() => setMobileOpen(false), [location.pathname]);
 
@@ -472,7 +497,12 @@ export function AppShell() {
           </div>
         )}
 
-        <AddTorrentDialog open={addOpen} onClose={() => setAddOpen(false)} initialFiles={initialFiles} />
+        <AddTorrentDialog
+          open={addOpen}
+          onClose={() => setAddOpen(false)}
+          initialFiles={initialFiles}
+          initialMagnets={initialMagnets}
+        />
       </div>
     </ShellContext.Provider>
   );
