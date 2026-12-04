@@ -259,8 +259,10 @@ docker exec -u 1000 nimbus-qbittorrent-1 curl -s -m 5 https://1.1.1.1 || echo "b
 docker exec nimbus-warp-1 warp-cli --accept-tos connect
 ```
 
-Updating the client: change `WARP_VERSION` in `.env`, then
-`docker compose build warp && docker compose up -d`.
+Updating the client: the version follows Nimbus releases (`git pull`, then
+`docker compose up -d --build`). Only pin `WARP_VERSION` in `.env` if you have to: Cloudflare
+removes old versions from its repository, and the build then stops with the list of available
+versions.
 
 ### VPN option
 

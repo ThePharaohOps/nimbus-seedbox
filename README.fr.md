@@ -266,8 +266,10 @@ docker exec -u 1000 nimbus-qbittorrent-1 curl -s -m 5 https://1.1.1.1 || echo "b
 docker exec nimbus-warp-1 warp-cli --accept-tos connect
 ```
 
-Mise à jour du client : changez `WARP_VERSION` dans `.env`, puis
-`docker compose build warp && docker compose up -d`.
+Mise à jour du client : la version suit celle de Nimbus (`git pull`, puis
+`docker compose up -d --build`). Ne figez `WARP_VERSION` dans `.env` qu'en cas de besoin :
+Cloudflare retire les anciennes versions de son dépôt, et le build s'arrête alors en listant les
+versions disponibles.
 
 ### Option VPN
 

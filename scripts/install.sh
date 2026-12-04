@@ -91,7 +91,9 @@ sed \
   -e "s|^TORRENT_PORT=.*|TORRENT_PORT=${TORRENT_PORT}|" \
   .env.example > .env
 if [[ $WARP -eq 1 ]]; then
-  sed -i.bak -e 's|^# COMPOSE_FILE=|COMPOSE_FILE=|' -e 's|^# WARP_VERSION=|WARP_VERSION=|' .env && rm -f .env.bak
+  # La version du client WARP n'est pas figée dans .env : elle suit les mises à jour de Nimbus
+  # (Cloudflare retire les anciennes versions de son dépôt).
+  sed -i.bak -e 's|^# COMPOSE_FILE=|COMPOSE_FILE=|' .env && rm -f .env.bak
 fi
 chmod 600 .env
 ok "Fichier .env généré (permissions 600)"

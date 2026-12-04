@@ -22,6 +22,12 @@ RUN apt-get update \
  && echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp.gpg] https://pkg.cloudflareclient.com/ noble main" \
       > /etc/apt/sources.list.d/cloudflare-client.list \
  && apt-get update \
+ && if ! apt-cache madison cloudflare-warp | grep -qF " ${WARP_VERSION} "; then \
+      echo "Version ${WARP_VERSION} du client WARP indisponible dans le dépôt Cloudflare (les anciennes" >&2; \
+      echo "versions en sont retirées). Versions disponibles :" >&2; \
+      apt-cache madison cloudflare-warp | awk '{print "  " $3}' >&2; \
+      echo "Retirez WARP_VERSION de .env (la version suit alors Nimbus) ou indiquez-en une disponible." >&2; \
+      exit 1; fi \
  && apt-get install -y --no-install-recommends "cloudflare-warp=${WARP_VERSION}" \
  && apt-get clean \
  && rm -rf /var/lib/apt/lists/*
