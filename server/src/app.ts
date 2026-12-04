@@ -16,6 +16,7 @@ import { authRoutes } from './routes/auth.ts';
 import { fileRoutes } from './routes/files.ts';
 import { shareRoutes } from './routes/shares.ts';
 import { statsRoutes } from './routes/stats.ts';
+import { rssRoutes } from './routes/rss.ts';
 import { torrentRoutes } from './routes/torrents.ts';
 import { userRoutes } from './routes/users.ts';
 import { QbtError } from './services/qbittorrent.ts';
@@ -116,6 +117,7 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       await api.register(async (scope) => userRoutes(scope, ctx), { prefix: '/users' });
       await api.register(async (scope) => torrentRoutes(scope, ctx), { prefix: '/torrents' });
       await api.register(async (scope) => fileRoutes(scope, ctx), { prefix: '/files' });
+      await api.register(async (scope) => rssRoutes(scope, ctx), { prefix: '/rss' });
       await api.register(async (scope) => statsRoutes(scope, ctx));
       await api.register(async (scope) => shareRoutes(scope, ctx));
       await api.register(async (scope) => adminRoutes(scope, ctx), { prefix: '/admin' });

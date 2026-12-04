@@ -4,6 +4,7 @@ import { bootstrap, onQbittorrentConnected, runMaintenance } from './bootstrap.t
 import { loadConfig } from './config.ts';
 import { createContext } from './context.ts';
 import { openDatabase } from './db.ts';
+import { usedBytes } from './services/torrent-add.ts';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -28,6 +29,12 @@ async function main(): Promise<void> {
     },
     disk: () => ctx.files.disk(),
   });
+  const stopQuotaGuard = ctx.rss.startQuotaGuard(log, () =>
+    ctx.users
+      .list()
+      .filter((u) => u.quota_bytes !== null && !u.disabled && usedBytes(ctx, u.username) >= u.quota_bytes)
+      .map((u) => u.username),
+  );
 
   await app.listen({ host: config.host, port: config.port });
   log.info({ version: config.version, env: config.env, publicUrl: config.publicOrigin }, `${config.appName} est prêt`);
@@ -41,6 +48,7 @@ async function main(): Promise<void> {
     force.unref();
     ctx.sync.stop();
     ctx.notifications.stop();
+    stopQuotaGuard();
     clearInterval(maintenance);
     try {
       await app.close();

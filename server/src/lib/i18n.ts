@@ -122,6 +122,19 @@ const EXACT: Record<string, string> = {
   'Jeton du bot Telegram invalide': 'Invalid Telegram bot token',
   'Identifiant de conversation Telegram invalide': 'Invalid Telegram chat ID',
   'Choisissez un canal de notification': 'Choose a notification channel',
+  // RSS
+  'Nom invalide (1 à 64 caractères)': 'Invalid name (1 to 64 characters)',
+  'Nom de flux invalide (1 à 64 caractères)': 'Invalid feed name (1 to 64 characters)',
+  'Nom de règle invalide (1 à 64 caractères)': 'Invalid rule name (1 to 64 characters)',
+  'Expression régulière invalide': 'Invalid regular expression',
+  'Vous avez déjà un flux de ce nom': 'You already have a feed with this name',
+  'Vous suivez déjà ce flux': 'You already follow this feed',
+  'Flux introuvable': 'Feed not found',
+  'Règle introuvable': 'Rule not found',
+  'Article introuvable ou sans lien de téléchargement': 'Article not found or without a download link',
+  'Quota de stockage atteint : libérez de l’espace avant d’activer une règle':
+    'Storage quota reached: free up space before enabling a rule',
+  'seules les adresses http(s) sont acceptées': 'only http(s) addresses are accepted',
   // qBittorrent
   'qBittorrent a temporairement banni le panneau après trop d’échecs d’authentification':
     'qBittorrent temporarily banned the panel after too many authentication failures',
@@ -148,6 +161,9 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => string][] = [
   ],
   [/^qBittorrent a répondu (\d+)$/, (m) => `qBittorrent responded ${m[1]}`],
   [/^Envoi impossible : (.+)$/s, (m) => `Sending failed: ${m[1]}`],
+  [/^Flux refusé : (.+)$/s, (m) => `Feed refused: ${translate(m[1]!, 'en')}`],
+  [/^Flux introuvable : (.+)$/s, (m) => `Feed not found: ${m[1]}`],
+  [/^Lien de l’article refusé : (.+)$/s, (m) => `Article link refused: ${translate(m[1]!, 'en')}`],
   [/^qBittorrent injoignable \((.*)\)$/s, (m) => `qBittorrent unreachable (${m[1]})`],
   [/^qBittorrent : (.+)$/s, (m) => `qBittorrent: ${translate(m[1]!, 'en')}`],
   // Erreur de validation : « message (champ) ».

@@ -13,6 +13,7 @@ import {
   Menu as MenuIcon,
   Monitor,
   Moon,
+  Rss,
   ScrollText,
   Server,
   Settings,
@@ -57,6 +58,7 @@ const messages = defineMessages({
     nav: {
       dashboard: 'Tableau de bord',
       torrents: 'Torrents',
+      rss: 'RSS',
       files: 'Fichiers',
       shares: 'Partages',
       users: 'Utilisateurs',
@@ -87,6 +89,7 @@ const messages = defineMessages({
     nav: {
       dashboard: 'Dashboard',
       torrents: 'Torrents',
+      rss: 'RSS',
       files: 'Files',
       shares: 'Shares',
       users: 'Users',
@@ -120,6 +123,7 @@ type NavKey = keyof (typeof messages)['fr']['nav'];
 const mainNav: { to: string; key: NavKey; icon: typeof Users; end?: boolean }[] = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard, end: true },
   { to: '/torrents', key: 'torrents', icon: ArrowDownUp },
+  { to: '/rss', key: 'rss', icon: Rss },
   { to: '/files', key: 'files', icon: FolderOpen },
   { to: '/shares', key: 'shares', icon: Link2 },
 ];

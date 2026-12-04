@@ -265,6 +265,45 @@ export interface TorrentSettings {
   max_uploads_per_torrent: number;
 }
 
+export interface RssArticle {
+  id: string;
+  title: string;
+  date: number | null;
+  url: string | null;
+  isRead: boolean;
+}
+
+export interface RssFeed {
+  name: string;
+  url: string;
+  title: string;
+  lastBuildDate: number | null;
+  isLoading: boolean;
+  hasError: boolean;
+  articles: RssArticle[];
+}
+
+export interface RssRule {
+  name: string;
+  enabled: boolean;
+  mustContain: string;
+  mustNotContain: string;
+  useRegex: boolean;
+  episodeFilter: string;
+  smartFilter: boolean;
+  feeds: string[];
+  addPaused: boolean;
+  lastMatch: number | null;
+}
+
+export type RssRuleInput = Omit<RssRule, 'name' | 'lastMatch'>;
+
+export interface RssState {
+  feeds: RssFeed[];
+  rules: RssRule[];
+  quotaReached: boolean;
+}
+
 export type NotificationChannel = 'ntfy' | 'discord' | 'telegram' | 'webhook';
 export type NotificationEvent = 'torrentCompleted' | 'tunnel' | 'diskLow' | 'loginBlocked';
 

@@ -71,6 +71,8 @@ export async function onQbittorrentConnected(ctx: AppContext, log: FastifyBaseLo
     save_path: ctx.files.qbtRoot,
     ...(ctx.config.torrentPort ? { listen_port: ctx.config.torrentPort } : {}),
   });
+  // Flux RSS et téléchargement automatique (désactivés par défaut dans qBittorrent).
+  await ctx.rss.enable();
   log.info({ users: ctx.users.count() }, 'qBittorrent configuré');
 }
 

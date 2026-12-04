@@ -76,6 +76,24 @@ export function trackerUrlError(raw: string): string | null {
 }
 
 /**
+ * Raison du refus d'une URL web (flux RSS, fichier .torrent d'un flux), ou null : http(s)
+ * uniquement et hôte public, pour que qBittorrent ne soit jamais envoyé sur le réseau interne.
+ */
+export function publicHttpUrlError(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return 'URL vide';
+  if (value.length > 2048) return 'URL trop longue (2048 caractères maximum)';
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'URL invalide';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'seules les adresses http(s) sont acceptées';
+  return hostError(url);
+}
+
+/**
  * Vérifie les adresses contenues dans un lien magnet (trackers « tr », sources « ws », « as »,
  * « xs »). Seules les URL réseau sont contrôlées : les autres valeurs (URN…) sont ignorées
  * par qBittorrent comme par nous.

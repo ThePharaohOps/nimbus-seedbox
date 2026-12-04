@@ -18,6 +18,7 @@ import { TorrentsPage } from './pages/TorrentsPage.tsx';
 
 // Pages secondaires chargées à la demande.
 const FilesPage = lazy(() => import('./pages/FilesPage.tsx').then((m) => ({ default: m.FilesPage })));
+const RssPage = lazy(() => import('./pages/RssPage.tsx').then((m) => ({ default: m.RssPage })));
 const SharesPage = lazy(() => import('./pages/SharesPage.tsx').then((m) => ({ default: m.SharesPage })));
 const PublicSharePage = lazy(() => import('./pages/PublicSharePage.tsx').then((m) => ({ default: m.PublicSharePage })));
 const SettingsLayout = lazy(() =>
@@ -96,6 +97,7 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'torrents', element: <TorrentsPage /> },
       { path: 'files', element: lazyPage(<FilesPage />) },
+      { path: 'rss', element: lazyPage(<RssPage />) },
       { path: 'shares', element: lazyPage(<SharesPage />) },
       {
         path: 'settings',

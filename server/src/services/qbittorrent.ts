@@ -120,6 +120,47 @@ export interface QbtPeer {
 
 export type QbtProperties = Record<string, unknown>;
 
+/** Article d'un flux RSS (qBittorrent ≥ 4.1). */
+export interface QbtRssArticle {
+  id: string;
+  title: string;
+  date?: string;
+  link?: string;
+  torrentURL?: string;
+  description?: string;
+  isRead?: boolean;
+}
+
+/** Flux RSS tel que renvoyé par `rss/items?withData=true`. */
+export interface QbtRssFeed {
+  uid: string;
+  url: string;
+  title?: string;
+  lastBuildDate?: string;
+  isLoading?: boolean;
+  hasError?: boolean;
+  articles?: QbtRssArticle[];
+}
+
+/** Arborescence RSS : dossiers (objets) et flux (objets avec `uid`). */
+export type QbtRssTree = { [name: string]: QbtRssTree | QbtRssFeed };
+
+/** Règle de téléchargement automatique (format qBittorrent 5, champs utilisés). */
+export interface QbtRssRule {
+  enabled: boolean;
+  mustContain: string;
+  mustNotContain: string;
+  useRegex: boolean;
+  episodeFilter: string;
+  smartFilter: boolean;
+  affectedFeeds: string[];
+  lastMatch?: string;
+  addPaused?: boolean | null;
+  assignedCategory?: string;
+  savePath?: string;
+  torrentParams?: { category?: string; save_path?: string; stopped?: boolean; use_auto_tmm?: boolean };
+}
+
 export class QbtError extends Error {
   readonly status: number | undefined;
 
@@ -389,5 +430,48 @@ export class QBittorrentClient {
 
   setPreferences(preferences: Record<string, unknown>): Promise<void> {
     return this.#post('/api/v2/app/setPreferences', { json: JSON.stringify(preferences) });
+  }
+
+  // --- RSS (dans les chemins d'éléments, le séparateur est la barre oblique inverse) -----
+
+  rssItems(withData: boolean): Promise<QbtRssTree> {
+    return this.#json<QbtRssTree>('/api/v2/rss/items', { query: { withData } });
+  }
+
+  rssAddFolder(path: string): Promise<void> {
+    return this.#post('/api/v2/rss/addFolder', { path });
+  }
+
+  rssAddFeed(url: string, path: string): Promise<void> {
+    return this.#post('/api/v2/rss/addFeed', { url, path });
+  }
+
+  rssRemoveItem(path: string): Promise<void> {
+    return this.#post('/api/v2/rss/removeItem', { path });
+  }
+
+  rssRefreshItem(itemPath: string): Promise<void> {
+    return this.#post('/api/v2/rss/refreshItem', { itemPath });
+  }
+
+  rssMarkAsRead(itemPath: string, articleId: string): Promise<void> {
+    return this.#post('/api/v2/rss/markAsRead', { itemPath, articleId });
+  }
+
+  rssRules(): Promise<Record<string, QbtRssRule>> {
+    return this.#json<Record<string, QbtRssRule>>('/api/v2/rss/rules');
+  }
+
+  rssSetRule(ruleName: string, rule: QbtRssRule): Promise<void> {
+    return this.#post('/api/v2/rss/setRule', { ruleName, ruleDef: JSON.stringify(rule) });
+  }
+
+  rssRemoveRule(ruleName: string): Promise<void> {
+    return this.#post('/api/v2/rss/removeRule', { ruleName });
+  }
+
+  /** Titres des articles correspondant à une règle, par nom de flux. */
+  rssMatchingArticles(ruleName: string): Promise<Record<string, string[]>> {
+    return this.#json<Record<string, string[]>>('/api/v2/rss/matchingArticles', { query: { ruleName } });
   }
 }

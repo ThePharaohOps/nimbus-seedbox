@@ -7,6 +7,8 @@ import type {
   Meta,
   NotificationInput,
   NotificationSettings,
+  RssRuleInput,
+  RssState,
   Peer,
   PublicShare,
   Session,
@@ -179,6 +181,17 @@ export const api = {
     request<{ settings: Partial<TorrentSettings>; listenPort: number | null }>('GET', '/api/settings/torrent'),
   updateTorrentSettings: (patch: Partial<TorrentSettings>) =>
     request<{ ok: true }>('PATCH', '/api/settings/torrent', patch),
+  // RSS
+  rss: () => request<RssState>('GET', '/api/rss'),
+  addRssFeed: (body: { name: string; url: string }) => request<{ ok: true }>('POST', '/api/rss/feeds', body),
+  removeRssFeed: (name: string) => request<{ ok: true }>('DELETE', `/api/rss/feeds/${enc(name)}`),
+  refreshRssFeed: (name: string) => request<{ ok: true }>('POST', `/api/rss/feeds/${enc(name)}/refresh`),
+  saveRssRule: (name: string, rule: RssRuleInput) => request<{ ok: true }>('PUT', `/api/rss/rules/${enc(name)}`, rule),
+  removeRssRule: (name: string) => request<{ ok: true }>('DELETE', `/api/rss/rules/${enc(name)}`),
+  rssRuleMatches: (name: string) => request<{ titles: string[] }>('GET', `/api/rss/rules/${enc(name)}/matches`),
+  downloadRssArticle: (feed: string, articleId: string) =>
+    request<{ added: number; failed: number }>('POST', '/api/rss/download', { feed, articleId }),
+
   notifications: () => request<{ settings: NotificationSettings }>('GET', '/api/admin/notifications'),
   saveNotifications: (body: NotificationInput) =>
     request<{ settings: NotificationSettings }>('PUT', '/api/admin/notifications', body),

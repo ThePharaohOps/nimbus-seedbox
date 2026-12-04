@@ -146,6 +146,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext): Promise
     const hashes = sync.list(category).map((t) => t.hash);
     if (hashes.length) await qbt.deleteTorrents(hashes, true);
     await qbt.removeCategory(category).catch(() => undefined);
+    await ctx.rss.removeUser(user.username).catch(() => undefined);
     await fs.promises.rm(files.userDir(user.username), { recursive: true, force: true });
     users.delete(user.id);
     void sync.refresh();

@@ -3,14 +3,14 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { HttpError, badRequest, conflict, notFound, parse } from '../errors.ts';
 import { requestLang, translate } from '../lib/i18n.ts';
-import { magnetSourcesError, trackerUrlError } from '../lib/trackers.ts';
+import { trackerUrlError } from '../lib/trackers.ts';
 import { currentUser, requireUser, type AuthUser } from '../plugins/auth.ts';
 import { QbtError, type QbtTorrent } from '../services/qbittorrent.ts';
+import { addTorrentsForUser, assertMagnet } from '../services/torrent-add.ts';
 import { toTorrentDto } from '../services/torrent-view.ts';
 import { categoryFor } from '../services/users.ts';
 
 const HASH_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
-const MAGNET_RE = /^magnet:\?(?:.*&)?xt=urn:bt(?:ih|mh):[a-z0-9]+/i;
 
 const HashParams = z.object({ hash: z.string().toLowerCase().regex(HASH_RE, 'Identifiant de torrent invalide') });
 
@@ -135,66 +135,16 @@ export async function torrentRoutes(app: FastifyInstance, ctx: AppContext): Prom
     for (const line of (fields.magnets ?? '').split(/\r?\n/)) {
       const value = line.trim();
       if (!value) continue;
-      // Seuls les liens magnet sont acceptés : une URL http(s) ferait télécharger à
-      // qBittorrent une ressource arbitraire depuis le réseau interne (SSRF).
-      if (value.length > 8192 || !MAGNET_RE.test(value)) {
-        throw badRequest(
-          'Lien invalide : seuls les liens magnet (magnet:?xt=urn:btih:…) sont acceptés',
-          'INVALID_MAGNET',
-        );
-      }
-      // Les trackers et sources contenus dans le lien ne doivent pas viser le réseau interne.
-      const sourceError = magnetSourcesError(value);
-      if (sourceError) throw badRequest(`Lien magnet refusé, ${sourceError}`, 'INVALID_MAGNET');
+      assertMagnet(value);
       magnets.push(value);
     }
-    const count = magnets.length + torrentFiles.length;
-    if (count === 0) throw badRequest('Ajoutez au moins un lien magnet ou un fichier .torrent');
-    if (count > 50) throw badRequest('50 torrents maximum par ajout');
-
-    if (user.quotaBytes !== null) {
-      const used = sync.list(categoryFor(user.username)).reduce((sum, t) => sum + (t.size ?? 0), 0);
-      if (used >= user.quotaBytes) {
-        throw new HttpError(
-          403,
-          'Quota de stockage atteint : supprimez des torrents pour en ajouter de nouveaux',
-          'QUOTA_EXCEEDED',
-        );
-      }
-    }
-
-    const category = categoryFor(user.username);
-    const savePath = files.toQbtPath(await files.ensureUserDir(user.username));
-    await qbt.ensureCategory(category, savePath);
     const sequential = fields.sequential === 'true';
-    let result: { added: number; failed: number };
-    try {
-      result = await qbt.addTorrents({
-        urls: magnets,
-        files: torrentFiles,
-        savePath,
-        category,
-        stopped: fields.paused === 'true',
-        sequential,
-        firstLastPiecePrio: sequential,
-      });
-    } catch (error) {
-      if (error instanceof QbtError && error.status === 415) {
-        throw badRequest('Ce fichier .torrent est invalide ou corrompu', 'INVALID_TORRENT');
-      }
-      throw error;
-    }
-    if (result.added === 0)
-      throw badRequest('qBittorrent a refusé ces torrents (déjà présents ou invalides)', 'ADD_FAILED');
-    audit.record({
-      action: 'torrent.added',
-      userId: user.id,
-      username: user.username,
-      ip: request.ip,
-      details: { count: result.added, failed: result.failed },
-    });
-    await sync.refresh();
-    return result;
+    return addTorrentsForUser(
+      ctx,
+      user,
+      { urls: magnets, files: torrentFiles, stopped: fields.paused === 'true', sequential },
+      { ip: request.ip },
+    );
   });
 
   app.post('/action', async (request) => {

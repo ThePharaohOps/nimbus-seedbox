@@ -14,6 +14,7 @@ export const queryKeys = {
   sessions: ['sessions'] as const,
   settings: ['settings', 'torrent'] as const,
   notifications: ['settings', 'notifications'] as const,
+  rss: ['rss'] as const,
   audit: (action: string) => ['audit', action] as const,
 };
 
