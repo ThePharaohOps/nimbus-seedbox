@@ -27,6 +27,9 @@ const AccountPage = lazy(() => import('./pages/settings/AccountPage.tsx').then((
 const SecurityPage = lazy(() => import('./pages/settings/SecurityPage.tsx').then((m) => ({ default: m.SecurityPage })));
 const UsersPage = lazy(() => import('./pages/settings/UsersPage.tsx').then((m) => ({ default: m.UsersPage })));
 const ServerPage = lazy(() => import('./pages/settings/ServerPage.tsx').then((m) => ({ default: m.ServerPage })));
+const NotificationsPage = lazy(() =>
+  import('./pages/settings/NotificationsPage.tsx').then((m) => ({ default: m.NotificationsPage })),
+);
 const AuditPage = lazy(() => import('./pages/settings/AuditPage.tsx').then((m) => ({ default: m.AuditPage })));
 
 const queryClient = new QueryClient({
@@ -103,6 +106,10 @@ const router = createBrowserRouter([
           { path: 'security', element: lazyPage(<SecurityPage />) },
           { path: 'users', element: <RequireAdmin>{lazyPage(<UsersPage />)}</RequireAdmin> },
           { path: 'server', element: <RequireAdmin>{lazyPage(<ServerPage />)}</RequireAdmin> },
+          {
+            path: 'notifications',
+            element: <RequireAdmin>{lazyPage(<NotificationsPage />)}</RequireAdmin>,
+          },
           { path: 'audit', element: <RequireAdmin>{lazyPage(<AuditPage />)}</RequireAdmin> },
         ],
       },

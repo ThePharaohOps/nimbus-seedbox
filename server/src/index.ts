@@ -18,6 +18,16 @@ async function main(): Promise<void> {
   maintenance.unref();
 
   ctx.sync.start(log, () => onQbittorrentConnected(ctx, log));
+  ctx.sync.onTorrentCompleted((torrent) => ctx.notifications.torrentCompleted(torrent.name));
+  ctx.notifications.startMonitoring(log, {
+    // true/false : tunnel WARP actif ou coupé ; null : rien à surveiller ou pas encore d'état.
+    tunnel: async () => {
+      const status = await ctx.privacy.status();
+      if (status.mode !== 'warp' || (status.state === 'unknown' && status.checkedAt === null)) return null;
+      return status.state === 'protected';
+    },
+    disk: () => ctx.files.disk(),
+  });
 
   await app.listen({ host: config.host, port: config.port });
   log.info({ version: config.version, env: config.env, publicUrl: config.publicOrigin }, `${config.appName} est prêt`);
@@ -30,6 +40,7 @@ async function main(): Promise<void> {
     const force = setTimeout(() => process.exit(1), 10_000);
     force.unref();
     ctx.sync.stop();
+    ctx.notifications.stop();
     clearInterval(maintenance);
     try {
       await app.close();

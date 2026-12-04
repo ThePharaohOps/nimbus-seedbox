@@ -1,4 +1,4 @@
-import { KeyRound, ScrollText, Server, ShieldCheck, Users } from 'lucide-react';
+import { Bell, KeyRound, ScrollText, Server, ShieldCheck, Users } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { PageHeader } from '../../components/layout/AppShell.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -11,6 +11,7 @@ const messages = defineMessages({
     security: 'Sécurité',
     users: 'Utilisateurs',
     server: 'Serveur',
+    notifications: 'Notifications',
     audit: 'Journal d’audit',
     title: 'Paramètres',
     subtitle: 'Gérez votre compte, votre sécurité et votre serveur.',
@@ -21,6 +22,7 @@ const messages = defineMessages({
     security: 'Security',
     users: 'Users',
     server: 'Server',
+    notifications: 'Notifications',
     audit: 'Audit log',
     title: 'Settings',
     subtitle: 'Manage your account, your security and your server.',
@@ -38,6 +40,7 @@ export function SettingsLayout() {
       ? [
           { to: 'users', label: t.users, icon: Users },
           { to: 'server', label: t.server, icon: Server },
+          { to: 'notifications', label: t.notifications, icon: Bell },
           { to: 'audit', label: t.audit, icon: ScrollText },
         ]
       : []),

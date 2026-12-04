@@ -5,6 +5,8 @@ import type {
   LoginResult,
   Me,
   Meta,
+  NotificationInput,
+  NotificationSettings,
   Peer,
   PublicShare,
   Session,
@@ -60,7 +62,11 @@ export function onApiError(listener: ErrorListener): () => void {
   return () => listeners.delete(listener);
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, body?: unknown): Promise<T> {
+async function request<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  url: string,
+  body?: unknown,
+): Promise<T> {
   // La langue choisie dans l'interface : le serveur traduit ses messages d'erreur.
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Nimbus-Lang': getLang() };
   let payload: BodyInit | undefined;
@@ -173,6 +179,10 @@ export const api = {
     request<{ settings: Partial<TorrentSettings>; listenPort: number | null }>('GET', '/api/settings/torrent'),
   updateTorrentSettings: (patch: Partial<TorrentSettings>) =>
     request<{ ok: true }>('PATCH', '/api/settings/torrent', patch),
+  notifications: () => request<{ settings: NotificationSettings }>('GET', '/api/admin/notifications'),
+  saveNotifications: (body: NotificationInput) =>
+    request<{ settings: NotificationSettings }>('PUT', '/api/admin/notifications', body),
+  testNotifications: (body: NotificationInput) => request<{ ok: true }>('POST', '/api/admin/notifications/test', body),
   audit: (params: { before?: number; action?: string; limit?: number }) => {
     const query = new URLSearchParams();
     if (params.before) query.set('before', String(params.before));

@@ -36,6 +36,7 @@ export class TorrentSync {
   #failures = 0;
   #log: FastifyBaseLogger | null = null;
   #onConnect: (() => Promise<void>) | null = null;
+  readonly #completedListeners = new Set<(torrent: QbtTorrent) => void>();
 
   constructor(client: QBittorrentClient, options: { intervalMs: number }) {
     this.#client = client;
@@ -54,6 +55,15 @@ export class TorrentSync {
     this.#running = false;
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = null;
+  }
+
+  /**
+   * Appelé quand un torrent suivi atteint 100 %. Jamais sur un état complet (démarrage,
+   * reconnexion) : seuls les téléchargements qui se terminent pendant le suivi comptent.
+   */
+  onTorrentCompleted(listener: (torrent: QbtTorrent) => void): () => void {
+    this.#completedListeners.add(listener);
+    return () => this.#completedListeners.delete(listener);
   }
 
   /** Synchronise immédiatement (utile juste après une action utilisateur). */
@@ -112,9 +122,12 @@ export class TorrentSync {
       this.categories.clear();
       this.server = {};
     }
+    const completed: QbtTorrent[] = [];
     for (const [hash, partial] of Object.entries(data.torrents ?? {})) {
       const previous = this.torrents.get(hash);
-      this.torrents.set(hash, { ...previous, ...partial, hash } as QbtTorrent);
+      const next = { ...previous, ...partial, hash } as QbtTorrent;
+      this.torrents.set(hash, next);
+      if (!data.full_update && previous && previous.progress < 1 && next.progress >= 1) completed.push(next);
     }
     for (const hash of data.torrents_removed ?? []) this.torrents.delete(hash);
     for (const [name, partial] of Object.entries(data.categories ?? {})) {
@@ -124,6 +137,15 @@ export class TorrentSync {
     for (const name of data.categories_removed ?? []) this.categories.delete(name);
     if (data.server_state) this.server = { ...this.server, ...data.server_state };
     this.#rid = data.rid;
+    for (const torrent of completed) {
+      for (const listener of this.#completedListeners) {
+        try {
+          listener(torrent);
+        } catch (error) {
+          this.#log?.warn({ err: error }, 'Écouteur de fin de téléchargement en erreur');
+        }
+      }
+    }
   }
 
   #recordHistory(now: number): void {

@@ -77,6 +77,14 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX audit_ts ON audit_log(ts);
   `,
+  // v2 : réglages du panneau (clé → valeur JSON, chiffrée quand elle contient des secrets).
+  `
+  CREATE TABLE settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT    NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 function migrate(db: DatabaseSync): void {

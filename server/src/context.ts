@@ -5,6 +5,7 @@ import { AttemptLimiter } from './lib/limiter.ts';
 import { AuditService } from './services/audit.ts';
 import { ChallengeStore } from './services/challenges.ts';
 import { FileService } from './services/files.ts';
+import { NotificationService } from './services/notifications.ts';
 import { PrivacyService } from './services/privacy.ts';
 import { QBittorrentClient } from './services/qbittorrent.ts';
 import { SessionService } from './services/sessions.ts';
@@ -24,6 +25,7 @@ export interface AppContext {
   qbt: QBittorrentClient;
   sync: TorrentSync;
   privacy: PrivacyService;
+  notifications: NotificationService;
   limits: { ip: AttemptLimiter; user: AttemptLimiter };
   challenges: ChallengeStore;
 }
@@ -43,6 +45,7 @@ export function createContext(config: Config, db: Database): AppContext {
     qbt,
     sync: new TorrentSync(qbt, { intervalMs: config.pollIntervalMs }),
     privacy: new PrivacyService(config.privacy),
+    notifications: new NotificationService(db, box, config.appName),
     limits: {
       // 10 échecs / 15 min par IP, 20 échecs / heure par compte → blocage 15 min.
       ip: new AttemptLimiter({ max: 10, windowMs: 15 * 60_000, blockMs: 15 * 60_000 }),

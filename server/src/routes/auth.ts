@@ -81,8 +81,9 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
     else await burnVerifyTime(password);
 
     if (!user || !valid) {
-      limits.ip.fail(ipKey);
-      limits.user.fail(userKey);
+      const ipBlocked = limits.ip.fail(ipKey);
+      const userBlocked = limits.user.fail(userKey);
+      if (ipBlocked || userBlocked) ctx.notifications.loginBlocked(request.ip, userBlocked ? name.slice(0, 64) : null);
       audit.record({
         action: 'auth.login_failed',
         userId: user?.id ?? null,
@@ -138,7 +139,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
     }
 
     if (!method) {
-      limits.ip.fail(ipKey);
+      if (limits.ip.fail(ipKey)) ctx.notifications.loginBlocked(request.ip, user.username);
       const remaining = challenges.fail(challenge);
       audit.record({
         action: 'auth.login_failed',

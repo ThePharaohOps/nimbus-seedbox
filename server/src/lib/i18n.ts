@@ -112,6 +112,16 @@ const EXACT: Record<string, string> = {
   'Les liens de partage sont désactivés sur ce serveur': 'Share links are disabled on this server',
   'Impossible de partager la racine': 'The root folder cannot be shared',
   'Ce lien a atteint son nombre maximal de téléchargements': 'This link has reached its maximum number of downloads',
+  // Notifications
+  'URL de notification invalide': 'Invalid notification URL',
+  'Seules les adresses http(s) sont acceptées': 'Only http(s) addresses are accepted',
+  'Adresse de notification requise': 'Notification address required',
+  'Indiquez l’URL complète du sujet ntfy (ex. https://ntfy.sh/mon-sujet)':
+    'Enter the full ntfy topic URL (e.g. https://ntfy.sh/my-topic)',
+  'URL de webhook Discord invalide': 'Invalid Discord webhook URL',
+  'Jeton du bot Telegram invalide': 'Invalid Telegram bot token',
+  'Identifiant de conversation Telegram invalide': 'Invalid Telegram chat ID',
+  'Choisissez un canal de notification': 'Choose a notification channel',
   // qBittorrent
   'qBittorrent a temporairement banni le panneau après trop d’échecs d’authentification':
     'qBittorrent temporarily banned the panel after too many authentication failures',
@@ -137,6 +147,7 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => string][] = [
     (m) => `The replacement would produce ${m[1]} invalid URL(s): ${translate(m[2]!, 'en')}`,
   ],
   [/^qBittorrent a répondu (\d+)$/, (m) => `qBittorrent responded ${m[1]}`],
+  [/^Envoi impossible : (.+)$/s, (m) => `Sending failed: ${m[1]}`],
   [/^qBittorrent injoignable \((.*)\)$/s, (m) => `qBittorrent unreachable (${m[1]})`],
   [/^qBittorrent : (.+)$/s, (m) => `qBittorrent: ${translate(m[1]!, 'en')}`],
   // Erreur de validation : « message (champ) ».

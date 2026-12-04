@@ -13,6 +13,7 @@ export const queryKeys = {
   users: ['users'] as const,
   sessions: ['sessions'] as const,
   settings: ['settings', 'torrent'] as const,
+  notifications: ['settings', 'notifications'] as const,
   audit: (action: string) => ['audit', action] as const,
 };
 

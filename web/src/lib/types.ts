@@ -264,3 +264,26 @@ export interface TorrentSettings {
   max_uploads: number;
   max_uploads_per_torrent: number;
 }
+
+export type NotificationChannel = 'ntfy' | 'discord' | 'telegram' | 'webhook';
+export type NotificationEvent = 'torrentCompleted' | 'tunnel' | 'diskLow' | 'loginBlocked';
+
+/** Réglages de notification tels que renvoyés par le serveur (sans les secrets). */
+export interface NotificationSettings {
+  channel: NotificationChannel | null;
+  urlHint: string | null;
+  hasToken: boolean;
+  chatId: string;
+  events: Record<NotificationEvent, boolean>;
+  diskThreshold: number;
+}
+
+/** Saisie envoyée au serveur : un secret absent ou vide conserve la valeur enregistrée. */
+export interface NotificationInput {
+  channel: NotificationChannel | null;
+  url?: string;
+  token?: string;
+  chatId?: string;
+  events: Record<NotificationEvent, boolean>;
+  diskThreshold: number;
+}

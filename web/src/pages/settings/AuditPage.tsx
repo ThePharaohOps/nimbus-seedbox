@@ -7,8 +7,10 @@ import {
   LogIn,
   LogOut,
   RadioTower,
+  Rss,
   ScrollText,
   Settings,
+  BellRing,
   ShieldAlert,
   ShieldCheck,
   UserCog,
@@ -48,9 +50,14 @@ const ACTIONS: Record<string, { icon: LucideIcon; alert?: boolean }> = {
   'share.revoked': { icon: Link2 },
   'share.downloaded': { icon: Link2 },
   'settings.updated': { icon: Settings },
+  'settings.notifications_updated': { icon: BellRing },
+  'rss.feed_added': { icon: Rss },
+  'rss.feed_removed': { icon: Rss },
+  'rss.rule_saved': { icon: Rss },
+  'rss.rule_removed': { icon: Rss },
 };
 
-const FILTERS = ['', 'auth.', 'auth.login_failed', 'user.', 'torrent.', 'file.', 'share.', 'settings.'];
+const FILTERS = ['', 'auth.', 'auth.login_failed', 'user.', 'torrent.', 'file.', 'share.', 'rss.', 'settings.'];
 
 const messages = defineMessages({
   fr: {
@@ -76,6 +83,11 @@ const messages = defineMessages({
       'share.revoked': 'Lien de partage révoqué',
       'share.downloaded': 'Téléchargement via un lien',
       'settings.updated': 'Réglages modifiés',
+      'settings.notifications_updated': 'Notifications modifiées',
+      'rss.feed_added': 'Flux RSS ajouté',
+      'rss.feed_removed': 'Flux RSS supprimé',
+      'rss.rule_saved': 'Règle RSS enregistrée',
+      'rss.rule_removed': 'Règle RSS supprimée',
     } as Record<string, string>,
     filters: {
       '': 'Tous les évènements',
@@ -85,6 +97,7 @@ const messages = defineMessages({
       'torrent.': 'Torrents',
       'file.': 'Fichiers',
       'share.': 'Partages',
+      'rss.': 'RSS',
       'settings.': 'Réglages',
     } as Record<string, string>,
     withTotp: 'avec double authentification',
@@ -131,6 +144,11 @@ const messages = defineMessages({
       'share.revoked': 'Share link revoked',
       'share.downloaded': 'Download via a link',
       'settings.updated': 'Settings changed',
+      'settings.notifications_updated': 'Notifications changed',
+      'rss.feed_added': 'RSS feed added',
+      'rss.feed_removed': 'RSS feed removed',
+      'rss.rule_saved': 'RSS rule saved',
+      'rss.rule_removed': 'RSS rule removed',
     },
     filters: {
       '': 'All events',
@@ -140,6 +158,7 @@ const messages = defineMessages({
       'torrent.': 'Torrents',
       'file.': 'Files',
       'share.': 'Shares',
+      'rss.': 'RSS',
       'settings.': 'Settings',
     },
     withTotp: 'with two-factor authentication',

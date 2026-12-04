@@ -21,7 +21,12 @@ export type AuditAction =
   | 'share.created'
   | 'share.revoked'
   | 'share.downloaded'
-  | 'settings.updated';
+  | 'settings.updated'
+  | 'settings.notifications_updated'
+  | 'rss.feed_added'
+  | 'rss.feed_removed'
+  | 'rss.rule_saved'
+  | 'rss.rule_removed';
 
 export interface AuditEntry {
   id: number;
