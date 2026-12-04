@@ -23,8 +23,10 @@ command with Docker.
 - **Panel**: Node.js (Fastify) API + React interface, in a single hardened image.
 - **Privacy**: free **WARP** option or **VPN**, with a kill-switch: the server's address is
   never revealed to peers, and the panel shows, live, the IP peers actually see.
+- **Automation**: RSS feeds with automatic download rules, notifications to ntfy, Discord,
+  Telegram or a webhook.
 - **Interface**: in English and French (switch at any time), light and dark themes, responsive,
-  keyboard-accessible.
+  keyboard-accessible, installable as an app.
 
 ---
 
@@ -87,10 +89,12 @@ command with Docker.
 | **Trackers** | Edit announce URLs (add, edit, remove) and bulk-replace a domain or a passkey, with a preview; passkeys are masked on screen |
 | **Files** | File browser, in-browser video and audio playback with `.srt`/`.vtt` subtitles, image viewer, text and NFO preview, resumable downloads, folders zipped on the fly (files over 4 GB supported) |
 | **Sharing** | Public links with expiry, download limits and instant revocation |
+| **RSS** | Per-user feeds, one-click download of an article, automatic rules (must / must not contain, regular expressions, smart episode filter, add paused) with a preview of the matches |
+| **Notifications** | ntfy, Discord, Telegram or JSON webhook: download complete, WARP tunnel down or restored, low disk space, sign-ins blocked after too many failures |
 | **Privacy** | BitTorrent traffic through Cloudflare WARP (free) or a VPN, kill-switch, protection status visible to everyone, IP seen by peers shown to administrators |
 | **Multi-user** | Isolated spaces (each user only sees their own torrents and files), quotas, administrator / user roles |
 | **Security** | Argon2id, TOTP two-factor authentication with recovery codes, revocable sessions, CSRF protection, strict CSP, audit log (details in [SECURITY.md](SECURITY.md)) |
-| **Interface** | English and French, switchable from the sign-in page, the user menu or the account settings (API error messages follow the chosen language); light, dark or system theme; responsive |
+| **Interface** | English and French, switchable from the sign-in page, the user menu or the account settings (API error messages follow the chosen language); light, dark or system theme; responsive; installable app (PWA) that opens magnet links |
 | **Administration** | Account management, qBittorrent settings (limits, queueing, ratio, privacy), filterable audit log, emergency command-line tool |
 
 ## Architecture
@@ -136,7 +140,7 @@ The script:
 
 1. generates `.env` with random secrets (permissions `600`);
 2. prepares `./data` (database, qBittorrent configuration, downloads);
-3. builds the images and starts the containers;
+3. downloads the published images (amd64 or arm64) and starts the containers;
 4. prints the username and the **temporary administrator password**. It must be changed
    at first login.
 
@@ -147,6 +151,7 @@ The script:
 | `--downloads /mnt/disk/seedbox` | Downloads folder |
 | `--torrent-port 51413` / `--panel-port 8080` | BitTorrent and panel ports |
 | `--admin name` | Name of the first administrator |
+| `--build` | Builds the images on the server instead of downloading the published ones |
 | `--no-start` | Prepares everything without starting |
 
 > The panel listens on `127.0.0.1` only: you need a TLS reverse proxy to reach it from
@@ -282,6 +287,7 @@ All variables live in `.env` (commented template: `.env.example`).
 |---|---|---|
 | `PUBLIC_URL` | — | Exact public URL (CSRF, `Secure` cookies, share links) |
 | `APP_NAME` | `Nimbus` | Displayed name (white label) |
+| `NIMBUS_VERSION` | `latest` | Version of the published images (e.g. `1.1.0` to pin it) |
 | `PANEL_BIND` / `PANEL_PORT` | `127.0.0.1` / `8080` | Panel listening address on the host |
 | `APP_SECRET` | generated | Master key: encrypts 2FA secrets and share tokens |
 | `QBT_USERNAME` / `QBT_PASSWORD` | `nimbus` / generated | Internal panel → qBittorrent account |
@@ -328,13 +334,15 @@ docker compose exec app node server/dist/cli.js delete-user bob          # accou
 ### Updating
 
 ```bash
-git pull                                 # new Nimbus version
-docker compose pull qbittorrent          # qBittorrent image (tag pinned in docker-compose.yml)
+git pull                                 # new Nimbus version (configuration files)
+docker compose pull                      # published images: panel, WARP, qBittorrent
 docker compose stop qbittorrent          # qBittorrent rewrites its configuration when stopping
-docker compose up -d --build             # rebuilds the panel (and WARP) and restarts
+docker compose up -d                     # restarts with the new versions
 ```
 
-Database migrations are applied automatically at startup.
+Database migrations are applied automatically at startup. If you build the images
+yourself, replace the last line with `docker compose up -d --build`. See the
+[CHANGELOG](CHANGELOG.md) for what changes from one version to the next.
 
 ### Backups
 
@@ -388,7 +396,7 @@ npm run dev                           # API on :8080, interface on http://localh
 | Command | Effect |
 |---|---|
 | `npm run dev` | API (hot reload, TypeScript run natively by Node) and interface (Vite) |
-| `npm test` | 102 tests: RFC 6238 vectors, Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, API integration (authentication, 2FA, CSRF, isolation, shares) |
+| `npm test` | 125 tests: RFC 6238 vectors, Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, API integration (authentication, 2FA, CSRF, isolation, shares) |
 | `npm run typecheck` | Strict TypeScript check of the server and the interface |
 | `npm run format:check` | Formatting check (Prettier) |
 | `npm run build` | Production build (interface + server) |
@@ -399,8 +407,8 @@ Docker images on every push and pull request.
 ```
 nimbus/
 ├── server/src/
-│   ├── routes/        auth, users, torrents, files, shares, stats, admin
-│   ├── services/      qbittorrent (client), torrent-sync, privacy, sessions, files, shares, audit…
+│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin
+│   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, privacy, sessions, files…
 │   ├── lib/           password (Argon2id), totp, crypto (AES-GCM), zip (ZIP64), http-file
 │   ├── plugins/       security (CSP, CSRF), auth (sessions, guards)
 │   ├── cli.ts         admin tool + qBittorrent.conf preparation
@@ -425,7 +433,9 @@ nimbus/
 - Users share a single qBittorrent instance: adding a torrent another user already has is
   refused ("already present").
 - The quota is checked when adding: one last torrent can exceed it.
-- Only magnet links and `.torrent` files are accepted (no http(s) URLs, for security).
+- Only magnet links and `.torrent` files are accepted from the interface (no http(s) URLs,
+  for security); RSS accepts links to public addresses.
+- qBittorrent reads RSS feeds every 30 minutes: use "Refresh" to read one right away.
 - In-browser playback depends on the codecs your browser supports: H.264/AAC in MP4 or MKV
   works everywhere, HEVC or DTS rarely. The "Download" button is always there for VLC or
   mpv.

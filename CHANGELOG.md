@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.1.0] - 2026-12-04
+
+### Added
+
+- **RSS with automatic download.** Follow feeds, download an article in one click, and
+  create rules (must / must not contain, regular expressions, smart episode filter, add
+  paused) with a preview of the matching articles. Feeds and rules are isolated per user,
+  only public http(s) addresses are accepted, and rules are disabled when their owner
+  reaches their quota.
+- **Notifications** to ntfy, Discord, Telegram or a JSON webhook: download complete,
+  WARP tunnel down or restored, low disk space, sign-ins blocked after too many failures.
+  Settings are encrypted at rest.
+- **English interface**, alongside French: switch from the sign-in page, the user menu or
+  the account settings. API error messages follow the chosen language.
+- **Installable app (PWA)**, and magnet links opened directly in the panel (browser link
+  handler, share target on mobile). The add dialog always asks for confirmation.
+- **Prebuilt Docker images** for amd64 and arm64 on GitHub Container Registry
+  (`ghcr.io/thepharaohops/nimbus-seedbox` and `nimbus-warp`): installation downloads them
+  instead of building, `--build` builds locally.
+- Dependabot for npm packages, Docker images and GitHub Actions; CI on Node.js 24 and 26.
+
+### Changed
+
+- Node.js 26 LTS in the panel image, qBittorrent 5.3.1 (libtorrent 2.1.3), Cloudflare WARP
+  client 2026.9, all npm dependencies up to date.
+- The installer no longer pins the WARP client version in `.env`: it follows Nimbus
+  releases. If a pinned version is no longer available from Cloudflare, the build stops
+  with the list of available versions.
+- English README and security document by default, French versions alongside.
+
+### Fixed
+
+- Disk size was wrong on FUSE and virtiofs mounts (mergerfs, rclone, Docker Desktop):
+  the free and total space now come from `df -P`.
+- A downloads folder reached through a symbolic link made share creation fail and could
+  produce wrong save paths for qBittorrent.
+- On mobile, the torrent status badge was shown twice and names were cut mid-word.
+
+### Upgrading from 1.0.0
+
+1. If `.env` contains `WARP_VERSION=2026.8.2115.0` (written by `install.sh --warp`),
+   remove that line: Cloudflare no longer serves that version.
+2. `git pull`, then `docker compose pull`, `docker compose stop qbittorrent` and
+   `docker compose up -d`. Database migrations run automatically.
+
+## [1.0.0] - 2026-11-22
+
+First public release: panel for qBittorrent with dashboard, torrents, trackers, files,
+in-browser playback, share links, multi-user isolation and quotas, Argon2id, TOTP 2FA,
+audit log, and the WARP and VPN privacy options.
+
+[1.1.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.1.0
+[1.0.0]: https://github.com/ThePharaohOps/nimbus-seedbox/tree/2d228d6

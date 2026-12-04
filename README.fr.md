@@ -24,8 +24,10 @@ Docker.
 - **Confidentialité** : option **WARP gratuite** ou **VPN**, avec coupe-circuit : l'adresse
   du serveur n'est jamais révélée aux pairs, et le panneau affiche en direct l'IP sous
   laquelle vous êtes vu.
+- **Automatisation** : flux RSS avec règles de téléchargement automatique, notifications vers
+  ntfy, Discord, Telegram ou un webhook.
 - **Interface** : en français et en anglais (au choix, à tout moment), thèmes clair et sombre,
-  responsive, accessible au clavier.
+  responsive, accessible au clavier, installable comme une application.
 
 ---
 
@@ -88,10 +90,12 @@ Docker.
 | **Trackers** | Modification des URL d'annonce (ajout, édition, retrait) et remplacement en lot d'un domaine ou d'une passkey, avec aperçu ; passkeys masquées à l'affichage |
 | **Fichiers** | Explorateur, lecture vidéo et audio dans le navigateur avec sous-titres `.srt`/`.vtt`, visionneuse d'images, aperçu des textes et NFO, téléchargements avec reprise, dossiers en ZIP générés à la volée (fichiers de plus de 4 Go pris en charge) |
 | **Partage** | Liens publics avec expiration, nombre de téléchargements limité et révocation immédiate |
+| **RSS** | Flux propres à chaque utilisateur, téléchargement d'un article en un clic, règles automatiques (doit contenir / ne doit pas contenir, expressions régulières, filtre intelligent d'épisodes, ajout en pause) avec aperçu des correspondances |
+| **Notifications** | ntfy, Discord, Telegram ou webhook JSON : téléchargement terminé, tunnel WARP coupé ou rétabli, espace disque faible, connexions bloquées après trop d'échecs |
 | **Confidentialité** | Trafic BitTorrent par Cloudflare WARP (gratuit) ou par un VPN, coupe-circuit, état de la protection visible par tous, IP vue par les pairs affichée aux administrateurs |
 | **Multi-utilisateur** | Espaces cloisonnés (chacun ne voit que ses torrents et ses fichiers), quotas, rôles administrateur / utilisateur |
 | **Sécurité** | Argon2id, double authentification TOTP et codes de secours, sessions révocables, protection CSRF, CSP stricte, journal d'audit (détail dans [SECURITY.fr.md](SECURITY.fr.md)) |
-| **Interface** | Français et anglais, au choix depuis la page de connexion, le menu utilisateur ou les paramètres du compte (les messages d’erreur de l’API suivent la langue choisie) ; thème clair, sombre ou celui du système ; responsive |
+| **Interface** | Français et anglais, au choix depuis la page de connexion, le menu utilisateur ou les paramètres du compte (les messages d’erreur de l’API suivent la langue choisie) ; thème clair, sombre ou celui du système ; responsive ; application installable (PWA) qui ouvre les liens magnet |
 | **Administration** | Gestion des comptes, réglages de qBittorrent (limites, file d'attente, ratio, confidentialité), journal d'audit filtrable, outil en ligne de commande de secours |
 
 ## Architecture
@@ -138,7 +142,7 @@ Le script :
 
 1. génère `.env` avec des secrets aléatoires (permissions `600`) ;
 2. prépare `./data` (base, configuration de qBittorrent, téléchargements) ;
-3. construit les images et démarre les conteneurs ;
+3. télécharge les images publiées (amd64 ou arm64) et démarre les conteneurs ;
 4. affiche l'identifiant et le **mot de passe administrateur temporaire**. Il devra être
    changé à la première connexion.
 
@@ -149,6 +153,7 @@ Le script :
 | `--downloads /mnt/disque/seedbox` | Dossier des téléchargements |
 | `--torrent-port 51413` / `--panel-port 8080` | Ports BitTorrent et du panneau |
 | `--admin nom` | Nom du premier administrateur |
+| `--build` | Construit les images sur le serveur au lieu de télécharger celles publiées |
 | `--no-start` | Prépare tout sans démarrer |
 
 > Le panneau écoute sur `127.0.0.1` uniquement : il faut un reverse proxy TLS pour y
@@ -289,6 +294,7 @@ Toutes les variables sont dans `.env` (modèle commenté : `.env.example`).
 |---|---|---|
 | `PUBLIC_URL` | — | URL publique exacte (CSRF, cookies `Secure`, liens de partage) |
 | `APP_NAME` | `Nimbus` | Nom affiché (marque blanche) |
+| `NIMBUS_VERSION` | `latest` | Version des images publiées (ex. `1.1.0` pour la figer) |
 | `PANEL_BIND` / `PANEL_PORT` | `127.0.0.1` / `8080` | Écoute du panneau côté hôte |
 | `APP_SECRET` | généré | Clé maîtresse : chiffrement des secrets 2FA et des jetons de partage |
 | `QBT_USERNAME` / `QBT_PASSWORD` | `nimbus` / généré | Compte interne panneau → qBittorrent |
@@ -336,13 +342,15 @@ docker compose exec app node server/dist/cli.js delete-user bob          # compt
 ### Mise à jour
 
 ```bash
-git pull                                 # nouvelle version de Nimbus
-docker compose pull qbittorrent          # image qBittorrent (tag épinglé dans docker-compose.yml)
+git pull                                 # nouvelle version de Nimbus (fichiers de configuration)
+docker compose pull                      # images publiées : panneau, WARP, qBittorrent
 docker compose stop qbittorrent          # qBittorrent réécrit sa configuration en s'arrêtant
-docker compose up -d --build             # reconstruit le panneau (et WARP) et redémarre
+docker compose up -d                     # redémarre avec les nouvelles versions
 ```
 
-Les migrations de la base sont appliquées automatiquement au démarrage.
+Les migrations de la base sont appliquées automatiquement au démarrage. Si vous construisez
+les images vous-même, remplacez la dernière ligne par `docker compose up -d --build`. Le
+[CHANGELOG](CHANGELOG.md) (en anglais) détaille les changements de chaque version.
 
 ### Sauvegarde
 
@@ -396,7 +404,7 @@ npm run dev                           # API sur :8080, interface sur http://loca
 | Commande | Effet |
 |---|---|
 | `npm run dev` | API (rechargement à chaud, TypeScript exécuté nativement par Node) et interface (Vite) |
-| `npm test` | 102 tests : vecteurs RFC 6238, Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
+| `npm test` | 125 tests : vecteurs RFC 6238, Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
 | `npm run typecheck` | Vérification TypeScript stricte du serveur et de l'interface |
 | `npm run format:check` | Vérification du formatage (Prettier) |
 | `npm run build` | Build de production (interface + serveur) |
@@ -407,8 +415,8 @@ les images Docker à chaque push et pull request.
 ```
 nimbus/
 ├── server/src/
-│   ├── routes/        auth, users, torrents, files, shares, stats, admin
-│   ├── services/      qbittorrent (client), torrent-sync, privacy, sessions, files, shares, audit…
+│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin
+│   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, privacy, sessions, files…
 │   ├── lib/           password (Argon2id), totp, crypto (AES-GCM), zip (ZIP64), http-file
 │   ├── plugins/       security (CSP, CSRF), auth (sessions, gardes)
 │   ├── cli.ts         outil d'administration + préparation de qBittorrent.conf
@@ -433,8 +441,9 @@ nimbus/
 - Les utilisateurs partagent une même instance de qBittorrent : ajouter un torrent déjà
   présent chez un autre utilisateur est refusé (« déjà présent »).
 - Le quota est vérifié à l'ajout : un dernier torrent peut le dépasser.
-- Seuls les liens magnet et les fichiers `.torrent` sont acceptés (pas d'URL http(s), par
-  sécurité).
+- Depuis l'interface, seuls les liens magnet et les fichiers `.torrent` sont acceptés (pas
+  d'URL http(s), par sécurité) ; le RSS accepte les liens vers des adresses publiques.
+- qBittorrent lit les flux RSS toutes les 30 minutes : « Actualiser » en force la lecture.
 - La lecture dans le navigateur dépend des codecs qu'il prend en charge : H.264/AAC en MP4
   ou MKV fonctionne partout, HEVC ou DTS rarement. Le bouton « Télécharger » reste
   disponible pour VLC ou mpv.
