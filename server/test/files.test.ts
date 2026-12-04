@@ -76,7 +76,7 @@ describe('FileService : confinement des chemins', () => {
   it('l’administrateur voit toute l’arborescence', async () => {
     const files = new FileService(root);
     const base = files.baseFor({ username: 'admin', role: 'admin' });
-    expect(base).toBe(path.resolve(root));
+    expect(base).toBe(fs.realpathSync(root));
     expect((await files.list(base, 'users')).entries.map((e) => e.name)).toEqual(['alice', 'bob']);
   });
 
@@ -84,6 +84,19 @@ describe('FileService : confinement des chemins', () => {
     const files = new FileService(root);
     await expect(files.remove(alice(), '')).rejects.toMatchObject({ statusCode: 403 });
     await expect(files.remove(alice(), '/')).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  it('accepte une racine atteinte par un lien symbolique (montage, macOS)', async () => {
+    const link = path.join(tmp, 'downloads-link');
+    fs.symlinkSync(root, link);
+    const files = new FileService(link);
+    expect(files.root).toBe(fs.realpathSync(root));
+    // Les chemins résolus restent dans la racine : partages et chemins qBittorrent cohérents.
+    const abs = await files.resolve(files.userDir('alice'), 'Film (2024)/film.mkv');
+    expect(files.relative(files.root, abs)).toBe('users/alice/Film (2024)/film.mkv');
+    expect(files.toQbtPath(abs)).toBe(path.join(files.root, 'users', 'alice', 'Film (2024)', 'film.mkv'));
+    // Racine pas encore créée sous un parent qui est un lien : résolue elle aussi.
+    expect(new FileService(path.join(link, 'nouveau')).root).toBe(path.join(fs.realpathSync(root), 'nouveau'));
   });
 });
 

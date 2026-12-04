@@ -18,6 +18,24 @@ export interface FileEntry {
 const execFileAsync = promisify(execFile);
 const DISK_CACHE_MS = 15_000;
 
+/**
+ * Chemin absolu sans lien symbolique, même s'il n'existe pas encore : le plus proche
+ * ancêtre existant est résolu, puis la fin du chemin y est rattachée telle quelle.
+ */
+function realpathDeep(target: string): string {
+  const absolute = path.resolve(target);
+  let existing = absolute;
+  for (;;) {
+    try {
+      return path.join(fs.realpathSync(existing), path.relative(existing, absolute));
+    } catch {
+      const parent = path.dirname(existing);
+      if (parent === existing) return absolute;
+      existing = parent;
+    }
+  }
+}
+
 const isInside = (root: string, target: string) => target === root || target.startsWith(root + path.sep);
 
 /**
@@ -32,7 +50,10 @@ export class FileService {
   readonly qbtRoot: string;
 
   constructor(root: string, qbtRoot?: string) {
-    this.root = path.resolve(root);
+    // La racine est résolue comme les chemins qu'on y vérifie (liens symboliques compris) :
+    // sinon, un dossier de téléchargements atteint par un lien (montage, /var → /private/var
+    // sur macOS) ferait échouer les comparaisons et fausserait les chemins envoyés à qBittorrent.
+    this.root = realpathDeep(root);
     this.qbtRoot = qbtRoot ? path.posix.resolve(qbtRoot) : this.root;
   }
 

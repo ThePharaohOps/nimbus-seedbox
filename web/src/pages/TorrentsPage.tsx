@@ -48,7 +48,8 @@ const messages = defineMessages({
       all: 'Tous',
       active: 'En cours',
       seeding: 'En partage',
-      completed: 'Terminés',
+      // 100 % téléchargés, en partage ou non (« Terminé » désigne ailleurs un torrent arrêté).
+      completed: 'Téléchargés',
       paused: 'En pause',
       error: 'Erreurs',
     } satisfies Record<Filter, string>,
@@ -92,7 +93,7 @@ const messages = defineMessages({
       all: 'All',
       active: 'Active',
       seeding: 'Seeding',
-      completed: 'Completed',
+      completed: 'Downloaded',
       paused: 'Paused',
       error: 'Errors',
     },
