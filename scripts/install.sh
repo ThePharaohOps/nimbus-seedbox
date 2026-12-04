@@ -6,10 +6,11 @@
 #
 #  Usage : ./scripts/install.sh [--url https://seedbox.example.com] [--admin admin]
 #                               [--downloads /chemin] [--torrent-port 6881]
-#                               [--panel-port 8080] [--warp] [--no-start] [--force]
+#                               [--panel-port 8080] [--warp] [--build] [--no-start] [--force]
 #
-#  --warp : fait sortir le trafic BitTorrent par Cloudflare WARP (gratuit, avec
-#           coupe-circuit) pour ne jamais exposer l'IP du serveur aux pairs.
+#  --warp  : fait sortir le trafic BitTorrent par Cloudflare WARP (gratuit, avec
+#            coupe-circuit) pour ne jamais exposer l'IP du serveur aux pairs.
+#  --build : construit les images sur le serveur au lieu de télécharger celles publiées.
 # ─────────────────────────────────────────────────────────────────────────────
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
@@ -25,7 +26,7 @@ warn() { printf '%s!%s %s\n' "$Y" "$N" "$*"; }
 die()  { printf '%s✖ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 
 URL=""; ADMIN="admin"; DOWNLOADS="./data/downloads"; TORRENT_PORT="6881"; PANEL_PORT="8080"
-START=1; FORCE=0; WARP=0
+START=1; FORCE=0; WARP=0; BUILD=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --url) URL="${2:?}"; shift 2 ;;
@@ -34,9 +35,10 @@ while [[ $# -gt 0 ]]; do
     --torrent-port) TORRENT_PORT="${2:?}"; shift 2 ;;
     --panel-port) PANEL_PORT="${2:?}"; shift 2 ;;
     --warp) WARP=1; shift ;;
+    --build) BUILD=1; shift ;;
     --no-start) START=0; shift ;;
     --force) FORCE=1; shift ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) die "Option inconnue : $1" ;;
   esac
 done
@@ -109,12 +111,23 @@ if [[ "$(id -u)" == "0" ]]; then chown -R "$PUID:$PGID" data "$DOWNLOADS"; fi
 ok "Dossiers prêts (données : ./data, téléchargements : $DOWNLOADS)"
 
 if [[ $START -eq 0 ]]; then
-  info "Démarrage ignoré (--no-start). Lancez : docker compose up -d --build"
+  info "Démarrage ignoré (--no-start). Lancez : docker compose up -d"
   exit 0
 fi
 
-info "Construction et démarrage des conteneurs (quelques minutes la première fois)…"
-docker compose up -d --build
+# Images publiées (amd64, arm64) par défaut ; construction locale sur demande ou en repli.
+if [[ $BUILD -eq 1 ]]; then
+  info "Construction et démarrage des conteneurs (quelques minutes la première fois)…"
+  docker compose up -d --build
+else
+  info "Téléchargement des images…"
+  if docker compose pull --quiet; then
+    docker compose up -d
+  else
+    warn "Images publiées indisponibles : construction locale (quelques minutes)…"
+    docker compose up -d --build
+  fi
+fi
 
 info "Attente du panneau…"
 for _ in $(seq 1 60); do

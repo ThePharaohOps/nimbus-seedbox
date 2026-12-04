@@ -20,7 +20,8 @@ x-logging: &logging
 
 services:
   warp:
-    image: nimbus-warp:${WARP_VERSION:-2026.9.3927.0}
+    # Image publiée avec chaque version de Nimbus ; reconstruite localement si WARP_VERSION change.
+    image: ${NIMBUS_WARP_IMAGE:-ghcr.io/thepharaohops/nimbus-warp}:${NIMBUS_VERSION:-latest}
     build:
       context: ./deploy/warp
       args:

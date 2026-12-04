@@ -20,7 +20,7 @@ services:
   # Écrit/actualise qBittorrent.conf (identifiants PBKDF2, réglages sûrs) avant le
   # démarrage de qBittorrent. Aucun réseau, système de fichiers en lecture seule.
   qbittorrent-init:
-    image: nimbus-seedbox:${NIMBUS_VERSION:-latest}
+    image: ${NIMBUS_IMAGE:-ghcr.io/thepharaohops/nimbus-seedbox}:${NIMBUS_VERSION:-latest}
     build: .
     user: '${PUID:-1000}:${PGID:-1000}'
     command: ['node', 'server/dist/cli.js', 'qbt-init']
@@ -75,7 +75,7 @@ services:
     logging: *logging
 
   app:
-    image: nimbus-seedbox:${NIMBUS_VERSION:-latest}
+    image: ${NIMBUS_IMAGE:-ghcr.io/thepharaohops/nimbus-seedbox}:${NIMBUS_VERSION:-latest}
     build: .
     restart: unless-stopped
     user: '${PUID:-1000}:${PGID:-1000}'
