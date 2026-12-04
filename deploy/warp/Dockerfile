@@ -6,7 +6,7 @@
 FROM ubuntu:24.04
 
 # Version épinglée du client ; mettre à jour ici puis reconstruire (voir README, « Option WARP »).
-ARG WARP_VERSION=2026.8.2115.0
+ARG WARP_VERSION=2026.9.3927.0
 # Empreinte de la clé de signature du dépôt Cloudflare, vérifiée avant toute installation.
 ARG WARP_KEY_FINGERPRINT=C068A2B5771775193CBE1F2F6E2DD2174FA1C3BA
 

@@ -20,11 +20,11 @@ x-logging: &logging
 
 services:
   warp:
-    image: nimbus-warp:${WARP_VERSION:-2026.8.2115.0}
+    image: nimbus-warp:${WARP_VERSION:-2026.9.3927.0}
     build:
       context: ./deploy/warp
       args:
-        WARP_VERSION: ${WARP_VERSION:-2026.8.2115.0}
+        WARP_VERSION: ${WARP_VERSION:-2026.9.3927.0}
         # Empreinte de la clé du dépôt pkg.cloudflareclient.com (relevée le 2026-11-22).
         WARP_KEY_FINGERPRINT: C068A2B5771775193CBE1F2F6E2DD2174FA1C3BA
     restart: unless-stopped

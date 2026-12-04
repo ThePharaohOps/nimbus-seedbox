@@ -2,7 +2,7 @@
 # Image unique du panneau Nimbus : API (Fastify) + interface web (React), sans
 # dépendance native, exécutée en utilisateur non privilégié.
 
-ARG NODE_IMAGE=node:24.22.3-alpine3.24
+ARG NODE_IMAGE=node:26.14.0-alpine3.25
 
 # --- Dépendances complètes (build) ------------------------------------------------
 FROM ${NODE_IMAGE} AS deps

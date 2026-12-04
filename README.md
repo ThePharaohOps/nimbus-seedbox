@@ -4,7 +4,7 @@
 
 <p align="center">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-2f81f7">
-  <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-339933?logo=nodedotjs&logoColor=white">
+  <img alt="Node.js 26" src="https://img.shields.io/badge/Node.js-26-339933?logo=nodedotjs&logoColor=white">
   <img alt="qBittorrent 5.3" src="https://img.shields.io/badge/qBittorrent-5.3-2f67ba?logo=qbittorrent&logoColor=white">
   <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&logoColor=white">
 </p>
@@ -113,7 +113,7 @@ command with Docker.
 
 | Layer | Technologies |
 |---|---|
-| Server | Node.js 24 (native Argon2, SQLite and CRC32, no compiled dependencies), Fastify 5, Zod |
+| Server | Node.js 26 LTS (native Argon2, SQLite and CRC32, no compiled dependencies), Fastify 5, Zod |
 | Interface | React 19, React Router, TanStack Query, Tailwind CSS 4, Vite, self-hosted fonts (Inter, JetBrains Mono) |
 | Engine | qBittorrent-nox 5.3 / libtorrent 2.1 (linuxserver.io image) |
 | Privacy | Official Cloudflare WARP client or Gluetun (VPN), nftables kill-switch |
@@ -288,7 +288,7 @@ All variables live in `.env` (commented template: `.env.example`).
 | `PUID` / `PGID` | your UID / GID | Owner of the files |
 | `TORRENT_PORT` / `TORRENT_BIND_IP` | `6881` / `0.0.0.0` | Incoming BitTorrent port and listening address on the host (no effect with WARP or VPN) |
 | `COMPOSE_FILE` | — | `docker-compose.yml:docker-compose.warp.yml` to keep WARP always on |
-| `WARP_VERSION` | `2026.8.2115.0` | Cloudflare WARP client version |
+| `WARP_VERSION` | `2026.9.3927.0` | Cloudflare WARP client version |
 | `SESSION_IDLE_HOURS` / `SESSION_MAX_DAYS` | `24` / `7` | Session expiry (inactivity / absolute lifetime) |
 | `SHARES_ENABLED` | `true` | Enables public share links |
 | `AUDIT_RETENTION_DAYS` | `90` | Audit log retention |
