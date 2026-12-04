@@ -1,158 +1,187 @@
-# Sécurité de Nimbus
+# Nimbus security
 
-Ce document décrit le modèle de menace de Nimbus, les protections en place, et les
-responsabilités de l'exploitant.
+🇬🇧 **English** · 🇫🇷 [Français](SECURITY.fr.md)
 
-## Modèle de menace
+This document describes Nimbus's threat model, the protections in place, and the
+operator's responsibilities.
 
-| Acteur | Capacité supposée | Objectif à empêcher |
+## Threat model
+
+| Actor | Assumed capability | Goal to prevent |
 |---|---|---|
-| Visiteur anonyme sur Internet | Peut joindre le reverse proxy | Accéder au panneau, à qBittorrent, aux fichiers ; deviner des mots de passe ou des liens de partage |
-| Site tiers malveillant | Peut faire exécuter du code au navigateur d'un utilisateur connecté | Agir à sa place (CSRF), l'encadrer (clickjacking) |
-| Utilisateur authentifié non administrateur | Possède un compte ordinaire | Lire ou modifier les données d'un autre utilisateur, s'élever en administrateur, atteindre le réseau interne ou le système de fichiers hors de son espace |
-| Contenu malveillant | Fichier piégé dans un torrent (HTML, SVG, lien symbolique…) | Exécuter du script sur l'origine du panneau, lire des fichiers hors de l'espace |
-| Fuite de la base de données | Copie de `nimbus.db` | Récupérer des mots de passe, des secrets 2FA ou des liens de partage exploitables |
+| Anonymous visitor on the Internet | Can reach the reverse proxy | Access the panel, qBittorrent or the files; guess passwords or share links |
+| Malicious third-party site | Can run code in a signed-in user's browser | Act on their behalf (CSRF), frame the panel (clickjacking) |
+| Authenticated non-admin user | Has a regular account | Read or change another user's data, become an administrator, reach the internal network or the file system outside their space |
+| Malicious content | Booby-trapped file in a torrent (HTML, SVG, symbolic link…) | Run script on the panel's origin, read files outside the user's space |
+| Database leak | A copy of `nimbus.db` | Recover passwords, 2FA secrets, usable share links or notification tokens |
 
-Hors périmètre : la compromission du serveur hôte ou du démon Docker, et un
-administrateur malveillant (il a, par conception, accès à tout).
+Out of scope: compromise of the host server or of the Docker daemon, and a malicious
+administrator (by design, they have access to everything).
 
-## Mesures en place
+## Measures in place
 
-### Réseau et conteneurs
+### Network and containers
 
-- La WebUI de qBittorrent **n'est jamais publiée**. Seul le panneau la joint, sur le réseau
-  Docker `backend` déclaré `internal` (sans accès Internet). Il s'authentifie avec un
-  compte dédié (empreinte PBKDF2-SHA512 écrite dans `qBittorrent.conf` par un conteneur
-  d'initialisation).
-- Le panneau écoute sur `127.0.0.1` : il n'est joignable qu'à travers le reverse proxy TLS.
-- Le conteneur du panneau tourne avec un utilisateur non privilégié, un système de
-  fichiers racine en lecture seule, `cap_drop: ALL`, `no-new-privileges` et une limite
-  mémoire. Le conteneur d'initialisation n'a aucun réseau.
-- UPnP désactivé, protection SSRF de libtorrent activée (`ssrf_mitigation`).
-- Option VPN avec coupe-circuit (Gluetun) : sans tunnel, qBittorrent n'a aucun accès réseau.
-- Option WARP (client Cloudflare officiel) : coupe-circuit nftables par uid — seul le démon
-  WARP (root) peut sortir hors tunnel, qBittorrent (uid 1000) jamais — et qBittorrent lié à
-  l'interface du tunnel. L'état du tunnel est vérifié toutes les 30 s et affiché dans le
-  panneau (les adresses ne sont montrées qu'aux administrateurs).
+- qBittorrent's WebUI is **never published**. Only the panel reaches it, over the
+  `backend` Docker network declared `internal` (no Internet access). It signs in with a
+  dedicated account (PBKDF2-SHA512 hash written to `qBittorrent.conf` by an init
+  container).
+- The panel listens on `127.0.0.1`: it can only be reached through the TLS reverse proxy.
+- The panel container runs as an unprivileged user, with a read-only root file system,
+  `cap_drop: ALL`, `no-new-privileges` and a memory limit. The init container has no
+  network.
+- UPnP disabled, libtorrent's SSRF mitigation enabled (`ssrf_mitigation`).
+- VPN option with a kill-switch (Gluetun): without the tunnel, qBittorrent has no network
+  access at all.
+- WARP option (official Cloudflare client): nftables kill-switch per uid — only the WARP
+  daemon (root) may go out outside the tunnel, never qBittorrent (uid 1000) — and
+  qBittorrent bound to the tunnel interface. The tunnel status is checked every 30 s and
+  shown in the panel (addresses are only shown to administrators).
 
-### Authentification
+### Authentication
 
-- Mots de passe hachés en **Argon2id** (64 Mio, 3 passes, 4 voies : 2e recommandation de
-  la RFC 9106) au format PHC, avec ré-hachage automatique si les paramètres évoluent.
-- Politique de mots de passe inspirée du NIST SP 800-63B : 10 caractères minimum, pas de
-  règles de composition, refus des mots de passe courants ou contenant l'identifiant.
-- Réponse identique et durée constante, que le compte existe ou non (vérification
-  factice) : pas d'énumération des comptes.
-- **Double authentification TOTP** (RFC 6238), tolérance de ±30 s, **anti-rejeu** (un
-  code déjà utilisé est refusé), 10 codes de secours à usage unique stockés hachés.
-- Limitation des tentatives : 10 échecs par IP en 15 minutes et 20 échecs par compte en
-  une heure entraînent un blocage de 15 minutes. Chaque défi 2FA accepte 5 essais au plus
-  et expire après 5 minutes. Un limiteur global s'y ajoute (20 requêtes par minute sur les
-  routes d'authentification).
-- Mot de passe initial temporaire : l'API reste bloquée tant qu'il n'a pas été changé.
+- Passwords hashed with **Argon2id** (64 MiB, 3 passes, 4 lanes: second recommendation of
+  RFC 9106) in PHC format, with automatic re-hashing if the parameters change.
+- Password policy inspired by NIST SP 800-63B: at least 10 characters, no composition
+  rules, common passwords and passwords containing the username are refused.
+- Identical response and constant time whether the account exists or not (dummy
+  verification): no account enumeration.
+- **TOTP two-factor authentication** (RFC 6238), ±30 s tolerance, **replay protection** (a
+  code already used is refused), 10 single-use recovery codes stored hashed.
+- Rate limiting: 10 failures per IP in 15 minutes and 20 failures per account in one hour
+  trigger a 15-minute block. Each 2FA challenge allows at most 5 attempts and expires
+  after 5 minutes. A global limiter comes on top (20 requests per minute on the
+  authentication routes).
+- Temporary initial password: the API stays locked until it has been changed.
 
 ### Sessions
 
-- Sessions côté serveur. Le cookie ne contient qu'un jeton aléatoire de 256 bits ; la base
-  n'en stocke que l'empreinte SHA-256.
-- Cookie `__Host-nimbus_session` : `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, sans
-  `Domain` (il ne peut pas être posé ni écrasé par un sous-domaine).
-- Double expiration : inactivité (24 h) et durée absolue (7 jours), réglables.
-- Nouveau jeton à chaque connexion (pas de fixation de session). Déconnexion côté serveur.
-- Changer de mot de passe, activer la 2FA, désactiver ou rétrograder un compte révoque les
-  autres sessions concernées. Chaque utilisateur peut lister et révoquer ses sessions.
+- Server-side sessions. The cookie only holds a random 256-bit token; the database only
+  stores its SHA-256 hash.
+- `__Host-nimbus_session` cookie: `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, no
+  `Domain` (it cannot be set or overwritten by a subdomain).
+- Two expiries: inactivity (24 h) and absolute lifetime (7 days), both configurable.
+- New token at every sign-in (no session fixation). Server-side sign-out.
+- Changing a password, enabling 2FA, disabling or demoting an account revokes the other
+  sessions concerned. Every user can list and revoke their sessions.
 
-### Requêtes inter-sites et navigateur
+### Cross-site requests and browser
 
-- **CSRF**, trois barrières : cookie `SameSite=Strict`, contrôle de `Sec-Fetch-Site` et de
-  l'en-tête `Origin` par rapport à `PUBLIC_URL`, et en-tête personnalisé
-  `X-Nimbus-Request` obligatoire. Un formulaire tiers ne peut pas l'envoyer, et une requête
-  inter-origines serait bloquée par le pré-vol CORS, qui n'est pas activé.
-- **CSP stricte** : `default-src 'self'`, `script-src 'self'` et `style-src 'self'` sans
-  `unsafe-inline` (le script d'initialisation du thème est un fichier externe),
+- **CSRF**, three barriers: `SameSite=Strict` cookie, checks of `Sec-Fetch-Site` and of the
+  `Origin` header against `PUBLIC_URL`, and a mandatory custom `X-Nimbus-Request` header. A
+  third-party form cannot send it, and a cross-origin request would be blocked by the CORS
+  preflight, which is not enabled.
+- **Strict CSP**: `default-src 'self'`, `script-src 'self'` and `style-src 'self'` without
+  `unsafe-inline` (the theme initialization script is an external file),
   `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
-- HSTS (2 ans) en HTTPS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
-  `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` et
-  `Cross-Origin-Resource-Policy`, `Permissions-Policy` restrictive.
-- `noindex` et `robots.txt` : la seedbox n'est pas indexée par les moteurs de recherche.
+- HSTS (2 years) over HTTPS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy` and
+  `Cross-Origin-Resource-Policy`, restrictive `Permissions-Policy`.
+- `noindex` and `robots.txt`: the seedbox is not indexed by search engines.
 
-### Fichiers
+### Files
 
-- **Confinement des chemins** : normalisation lexicale, puis vérification après
-  résolution des liens symboliques (`realpath`). Un utilisateur ne sort jamais de
-  `users/<nom>`. Les liens symboliques pointant hors de l'espace sont ignorés.
-- **Aucun contenu actif servi en ligne** : seuls les médias d'une liste blanche (vidéo,
-  audio, images matricielles) et le texte, forcé en `text/plain`, sont affichés dans le
-  navigateur. Le HTML, le SVG, le XML, le JavaScript et le PDF sont toujours téléchargés
-  (`application/octet-stream`). Toute réponse contenant un fichier utilisateur porte en
-  outre `Content-Security-Policy: sandbox` et `nosniff`.
-- Les noms de fichiers sont encodés selon la RFC 6266 (pas d'injection d'en-têtes).
+- **Path confinement**: lexical normalization, then a check after resolving symbolic links
+  (`realpath`), the downloads root included. A user never leaves `users/<name>`. Symbolic
+  links pointing outside the space are ignored.
+- **No active content served inline**: only whitelisted media (video, audio, raster
+  images) and text, forced to `text/plain`, are displayed in the browser. HTML, SVG, XML,
+  JavaScript and PDF are always downloaded (`application/octet-stream`). Every response
+  carrying a user file also has `Content-Security-Policy: sandbox` and `nosniff`.
+- File names are encoded per RFC 6266 (no header injection).
 
-### Torrents et réseau interne
+### Torrents and internal network
 
-- Seuls les liens magnet et les fichiers `.torrent` sont acceptés : une URL http(s)
-  ferait télécharger à qBittorrent une ressource arbitraire depuis le réseau interne (SSRF).
-- **URL de trackers contrôlées** : qBittorrent contacte les trackers depuis le serveur et
-  accepte n'importe quelle chaîne. Le panneau n'autorise que `http`, `https`, `udp` et
-  `ws(s)` vers des hôtes publics. Adresses de bouclage, privées, CGNAT et lien-local, noms
-  sans domaine (`app`, `qbittorrent`, `localhost`) et suffixes locaux sont refusés. Les
-  formes déguisées (`127.1`, IP décimale ou hexadécimale, IPv6 mappée) sont normalisées
-  avant contrôle. La même règle s'applique aux trackers et sources des liens magnet.
-- Les passkeys des URL d'annonce sont masquées à l'écran (4 derniers caractères). Les
-  remplacements en lot ne journalisent que des compteurs, jamais les URL.
-- Fichiers `.torrent` limités à 10 Mo (50 par envoi), structure vérifiée.
-- Chaque action sur un torrent est contrôlée **auprès de qBittorrent** (source de vérité) :
-  le torrent doit appartenir à la catégorie de l'utilisateur. Un torrent d'autrui répond
-  « introuvable » et non « interdit », pour ne rien révéler.
-- Les réglages de qBittorrent modifiables depuis le panneau forment une liste blanche
-  stricte : la WebUI, le port et les chemins ne sont pas exposés.
+- From the interface, only magnet links and `.torrent` files are accepted: an http(s) URL
+  would make qBittorrent download an arbitrary resource from the internal network (SSRF).
+- **Tracker URLs are checked**: qBittorrent contacts trackers from the server and accepts
+  any string. The panel only allows `http`, `https`, `udp` and `ws(s)` to public hosts.
+  Loopback, private, CGNAT and link-local addresses, names without a domain (`app`,
+  `qbittorrent`, `localhost`) and local suffixes are refused. Disguised forms (`127.1`,
+  decimal or hexadecimal IP, IPv4-mapped IPv6) are normalized before the check. The same
+  rule applies to the trackers and sources of magnet links.
+- Passkeys in announce URLs are masked on screen (last 4 characters). Bulk replacements
+  only log counters, never URLs.
+- `.torrent` files limited to 10 MB (50 per upload), structure checked.
+- Every action on a torrent is checked **against qBittorrent** (the source of truth): the
+  torrent must belong to the user's category. Someone else's torrent answers "not found"
+  rather than "forbidden", so nothing is revealed.
+- The qBittorrent settings editable from the panel are a strict whitelist: the WebUI, the
+  port and the paths are not exposed.
+- A magnet link opened with the panel (link handler, sharing to the installed app) only
+  pre-fills the add dialog: nothing is added without the user's confirmation.
 
-### Liens de partage
+### RSS feeds
 
-- Jetons de 256 bits, impossibles à deviner. La base stocke leur empreinte pour la
-  recherche, et une copie chiffrée en AES-256-GCM pour pouvoir recopier le lien.
-- Expiration, nombre maximal de téléchargements (compteur atomique) et révocation
-  immédiate. Le droit d'accès est revérifié à chaque téléchargement : propriétaire
-  toujours actif, chemin toujours dans son espace.
-- Les jetons sont masqués dans les journaux. Limiteur dédié : 60 requêtes par minute et
-  par IP.
+- **Isolation**: a user's feeds sit in their own qBittorrent RSS folder, and their URL
+  carries a `#nimbus-<user>` fragment (never sent to the site). A rule can only target its
+  owner's feeds and downloads into their category and folder, exactly like a manual
+  addition.
+- **Public addresses only**: a feed URL and the link of an article downloaded by hand must
+  be http(s) to a public host (same check as trackers).
+- **Quota**: the automatic rules of a user who reached their quota are disabled every
+  minute, and cannot be enabled again while they exceed it.
+- Regular expressions are validated before being sent to qBittorrent. Deleting an account
+  deletes its feeds and rules.
 
-### Secrets au repos
+### Share links
 
-- Secrets TOTP et jetons de partage chiffrés en **AES-256-GCM** avec une clé dérivée
-  d'`APP_SECRET` (HKDF-SHA256) : une fuite de la base seule ne les expose pas.
-- Base SQLite et `.env` en permissions `600`.
+- 256-bit tokens, impossible to guess. The database stores their hash for lookups, and an
+  AES-256-GCM encrypted copy so the link can be copied again.
+- Expiry, maximum number of downloads (atomic counter) and instant revocation. Access is
+  checked again at every download: owner still active, path still inside their space.
+- Tokens are masked in the logs. Dedicated limiter: 60 requests per minute and per IP.
 
-### Traçabilité
+### Secrets at rest
 
-- Journal d'audit : connexions (réussies et échouées, méthode utilisée), changements de
-  mot de passe et de 2FA, gestion des comptes, ajouts et suppressions de torrents et de
-  fichiers, liens de partage, réglages. Chaque entrée porte l'auteur, la cible et l'IP.
-  Conservation configurable, 90 jours par défaut.
-- Journaux applicatifs structurés (JSON). Cookies et en-têtes d'autorisation masqués.
+- TOTP secrets, share tokens and notification settings (webhook URLs, Telegram bot token,
+  ntfy token) encrypted with **AES-256-GCM** using a key derived from `APP_SECRET`
+  (HKDF-SHA256): a database leak alone does not expose them. Notification secrets are
+  never sent back to the interface.
+- SQLite database and `.env` with `600` permissions.
 
-### Qualité
+### Notifications
 
-- Validation de toutes les entrées par schémas (Zod), TypeScript strict.
-- Tests automatisés de la sécurité : traversée de chemins, liens symboliques, CSRF,
-  rejeu TOTP, codes de secours à usage unique, cloisonnement, révocation des sessions,
-  en-têtes, chiffrement authentifié.
+- Configured by administrators only. A failed delivery is logged without blocking the
+  action that triggered it; redirects are refused.
+- Discord: mentions disabled (`allowed_mentions`), so a torrent name or a username typed at
+  sign-in containing "@everyone" notifies nobody.
+- "Sign-ins blocked" alert when the limiter blocks an IP or an account after too many
+  failures: a likely intrusion attempt.
 
-## Responsabilités de l'exploitant
+### Traceability
 
-1. **Toujours** placer le panneau derrière HTTPS et définir `PUBLIC_URL` en `https://`.
-2. Activer la 2FA, au moins sur les comptes administrateurs.
-3. Ouvrir dans le pare-feu uniquement 80, 443 et le port BitTorrent.
-4. Sauvegarder `./data` et `.env` (qui contient `APP_SECRET`), hors du serveur.
-5. Mettre à jour régulièrement : `docker compose up -d --build`, et le tag de l'image
-   qBittorrent.
-6. Si le reverse proxy n'est pas sur la même machine, ou si des clients se connectent
-   depuis un réseau privé, restreindre `TRUST_PROXY` à l'adresse exacte du proxy, pour que
-   personne ne puisse usurper son IP via `X-Forwarded-For`.
-7. Consulter régulièrement le journal d'audit (filtre « Échecs de connexion »).
+- Audit log: sign-ins (successful and failed, method used), password and 2FA changes,
+  account management, torrents and files added and deleted, share links, RSS feeds and
+  rules, settings (notifications included). Each entry records the author, the target and
+  the IP. Configurable retention, 90 days by default.
+- Structured application logs (JSON). Cookies and authorization headers are masked.
 
-## Signaler une vulnérabilité
+### Quality
 
-Merci de ne pas ouvrir de ticket public. Utilisez le **signalement privé de GitHub**
-(onglet *Security* du dépôt › *Report a vulnerability*) en décrivant le problème, son
-impact et les étapes pour le reproduire. Une première réponse est donnée sous 7 jours.
+- Every input validated with schemas (Zod), strict TypeScript.
+- Automated security tests: path traversal, symbolic links, CSRF, TOTP replay,
+  single-use recovery codes, isolation (files and RSS), session revocation, headers,
+  authenticated encryption, notification secrets.
+- Dependencies watched by Dependabot (npm, Docker images, GitHub Actions); CI on Node.js 24
+  and 26.
+
+## Operator responsibilities
+
+1. **Always** put the panel behind HTTPS and set `PUBLIC_URL` to `https://`.
+2. Enable 2FA, at least on administrator accounts.
+3. Only open 80, 443 and the BitTorrent port in the firewall.
+4. Back up `./data` and `.env` (which holds `APP_SECRET`), off the server.
+5. Update regularly: `git pull`, then `docker compose up -d --build` (Node.js, qBittorrent
+   and WARP client versions included).
+6. If the reverse proxy is not on the same machine, or if clients connect from a private
+   network, restrict `TRUST_PROXY` to the proxy's exact address, so nobody can spoof its IP
+   through `X-Forwarded-For`.
+7. Check the audit log regularly ("Failed sign-ins" filter), or enable the "Sign-ins
+   blocked" notification (Settings › Notifications).
+
+## Reporting a vulnerability
+
+Please do not open a public issue. Use **GitHub's private reporting** (the repository's
+*Security* tab › *Report a vulnerability*) and describe the problem, its impact and the
+steps to reproduce it. A first answer is given within 7 days.

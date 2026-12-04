@@ -90,7 +90,7 @@ Docker.
 | **Partage** | Liens publics avec expiration, nombre de téléchargements limité et révocation immédiate |
 | **Confidentialité** | Trafic BitTorrent par Cloudflare WARP (gratuit) ou par un VPN, coupe-circuit, état de la protection visible par tous, IP vue par les pairs affichée aux administrateurs |
 | **Multi-utilisateur** | Espaces cloisonnés (chacun ne voit que ses torrents et ses fichiers), quotas, rôles administrateur / utilisateur |
-| **Sécurité** | Argon2id, double authentification TOTP et codes de secours, sessions révocables, protection CSRF, CSP stricte, journal d'audit (détail dans [SECURITY.md](SECURITY.md)) |
+| **Sécurité** | Argon2id, double authentification TOTP et codes de secours, sessions révocables, protection CSRF, CSP stricte, journal d'audit (détail dans [SECURITY.fr.md](SECURITY.fr.md)) |
 | **Interface** | Français et anglais, au choix depuis la page de connexion, le menu utilisateur ou les paramètres du compte (les messages d’erreur de l’API suivent la langue choisie) ; thème clair, sombre ou celui du système ; responsive |
 | **Administration** | Gestion des comptes, réglages de qBittorrent (limites, file d'attente, ratio, confidentialité), journal d'audit filtrable, outil en ligne de commande de secours |
 
@@ -379,7 +379,7 @@ chemins (y compris liens symboliques), secrets chiffrés au repos (AES-256-GCM),
 des tentatives, journal d'audit, conteneurs en lecture seule sans capacités, coupe-circuit
 réseau pour les options WARP et VPN.
 
-Le détail du modèle de menace et des mesures est dans **[SECURITY.md](SECURITY.md)**, avec
+Le détail du modèle de menace et des mesures est dans **[SECURITY.fr.md](SECURITY.fr.md)**, avec
 la procédure pour signaler une vulnérabilité.
 
 ## Développement

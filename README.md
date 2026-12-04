@@ -371,8 +371,8 @@ confinement (symbolic links included), secrets encrypted at rest (AES-256-GCM), 
 limiting, audit log, read-only containers without capabilities, network kill-switch for
 the WARP and VPN options.
 
-The full threat model and the measures taken are in **[SECURITY.md](SECURITY.md)** (in
-French), along with the procedure to report a vulnerability.
+The full threat model and the measures taken are in **[SECURITY.md](SECURITY.md)**, along
+with the procedure to report a vulnerability.
 
 ## Development
 
