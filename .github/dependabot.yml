@@ -1,0 +1,47 @@
+# Mises à jour automatiques des dépendances (pull requests hebdomadaires).
+# Les mises à jour mineures et correctives sont regroupées pour limiter le bruit ;
+# chaque version majeure arrive seule, pour être relue et testée à part.
+version: 2
+
+updates:
+  # Paquets npm (racine + espaces de travail server et web)
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # Images de base : panneau (Node.js) et client WARP (Ubuntu)
+  - package-ecosystem: docker
+    directories:
+      - /
+      - /deploy/warp
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  # Images de la pile : qBittorrent, Caddy, Gluetun
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]
+
+  # Actions GitHub utilisées par la CI
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
