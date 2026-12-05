@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { magnetSourcesError, trackerUrlError } from '../src/lib/trackers.ts';
+import { isPublicAddress, magnetSourcesError, trackerUrlError } from '../src/lib/trackers.ts';
 
 describe('validation des URL de trackers', () => {
   it.each([
@@ -61,5 +61,26 @@ describe('validation des liens magnet', () => {
     );
     expect(magnetSourcesError(`magnet:?${hash}&ws=${encodeURIComponent('http://app:8080/')}`)).toContain('source');
     expect(magnetSourcesError(`magnet:?${hash}&tr=udp%3A%2F%2F127.1%3A6969`)).toContain('adresse locale');
+  });
+});
+
+describe('adresses publiques (réponses DNS)', () => {
+  it.each(['93.184.215.14', '2606:4700:4700::1111', '::ffff:93.184.215.14'])('accepte %s', (address) => {
+    expect(isPublicAddress(address)).toBe(true);
+  });
+
+  it.each([
+    '127.0.0.1',
+    '10.1.2.3',
+    '::1',
+    '::ffff:192.168.1.1',
+    '::7f00:1', // IPv4 « compatible »
+    '64:ff9b::a00:1', // NAT64 vers 10.0.0.1
+    '2002:c0a8:101::1', // 6to4 vers 192.168.1.1
+    '2001:0:5ef5:79fd::1', // Teredo
+    'fe80::1',
+    'pas-une-ip',
+  ])('refuse %s', (address) => {
+    expect(isPublicAddress(address)).toBe(false);
   });
 });

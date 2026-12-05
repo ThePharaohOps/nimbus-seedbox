@@ -1,6 +1,6 @@
 import type { AppContext } from '../context.ts';
 import { HttpError, badRequest } from '../errors.ts';
-import { UnsafeUrlError, assertPublicUrl, fetchTorrentFile } from '../lib/safe-fetch.ts';
+import { PermanentFetchError, UnsafeUrlError, assertPublicUrl, fetchTorrentFile } from '../lib/safe-fetch.ts';
 import { magnetSourcesError } from '../lib/trackers.ts';
 import type { AuthUser } from '../plugins/auth.ts';
 import { QbtError } from './qbittorrent.ts';
@@ -103,11 +103,15 @@ export async function addTorrentsForUser(
  * Ajoute un torrent à partir d'un lien venu d'un flux RSS (lien magnet ou fichier .torrent),
  * sans jamais laisser qBittorrent contacter le réseau interne :
  * - lien magnet : format et sources (trackers) vérifiés ;
- * - .torrent avec l'option WARP : adresse vérifiée (DNS compris), puis téléchargée par
- *   qBittorrent à travers le tunnel (l'IP du serveur reste masquée) ; le pare-feu du
- *   conteneur WARP lui interdit d'ouvrir des connexions vers les réseaux locaux ;
- * - .torrent sinon : téléchargé par le panneau lui-même (adresses publiques uniquement,
- *   redirections revalidées), puis transmis à qBittorrent sous forme de fichier.
+ * - .torrent avec WARP ou un VPN : adresse vérifiée (DNS compris), puis téléchargée par
+ *   qBittorrent à travers le tunnel, pour que l'IP du serveur reste masquée (avec WARP, son
+ *   pare-feu interdit en outre à qBittorrent de joindre les réseaux locaux) ;
+ * - .torrent sans tunnel : téléchargé par le panneau lui-même (adresses publiques
+ *   uniquement, DNS contrôlé à la connexion, redirections revalidées), puis transmis à
+ *   qBittorrent sous forme de fichier.
+ *
+ * Erreurs : INVALID_URL (lien refusé), FETCH_REJECTED (échec définitif : 4xx, pas un
+ * .torrent…), FETCH_FAILED (échec passager : réseau, délai, 5xx).
  */
 export async function addTorrentFromUrl(
   ctx: AppContext,
@@ -123,7 +127,7 @@ export async function addTorrentFromUrl(
   } else {
     assertQuota(ctx, user); // inutile de télécharger le fichier si l'ajout sera refusé
     try {
-      if (ctx.config.privacy.mode === 'warp') {
+      if (ctx.config.privacy.mode !== 'none') {
         await assertPublicUrl(url);
         input.urls.push(url);
       } else {
@@ -132,7 +136,8 @@ export async function addTorrentFromUrl(
     } catch (error) {
       const reason = (error as Error).message;
       if (error instanceof UnsafeUrlError) throw badRequest(`Lien refusé : ${reason}`, 'INVALID_URL');
-      throw new HttpError(502, `Téléchargement du fichier .torrent impossible : ${reason}`, 'FETCH_FAILED');
+      const code = error instanceof PermanentFetchError ? 'FETCH_REJECTED' : 'FETCH_FAILED';
+      throw new HttpError(502, `Téléchargement du fichier .torrent impossible : ${reason}`, code);
     }
   }
   return addTorrentsForUser(ctx, user, input, meta);

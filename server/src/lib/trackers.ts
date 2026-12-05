@@ -24,8 +24,11 @@ for (const [address, prefix] of [
   blocked.addSubnet(address, prefix, 'ipv4');
 }
 for (const [address, prefix] of [
-  ['::', 128],
-  ['::1', 128],
+  ['::', 96], // non spécifiée, bouclage et IPv4 « compatible » (::a.b.c.d)
+  ['64:ff9b::', 96], // NAT64 : embarque une IPv4 (éventuellement privée)
+  ['64:ff9b:1::', 48],
+  ['2001::', 32], // Teredo
+  ['2002::', 16], // 6to4
   ['fc00::', 7],
   ['fe80::', 10],
   ['ff00::', 8],

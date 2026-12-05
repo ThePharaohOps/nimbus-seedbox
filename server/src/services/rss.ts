@@ -108,12 +108,11 @@ const rfc2822 = (ms: number) => new Date(ms).toUTCString().replace(/GMT$/, '+000
 const isFeed = (node: QbtRssTree | QbtRssFeed): node is QbtRssFeed =>
   typeof (node as QbtRssFeed).uid === 'string' && typeof (node as QbtRssFeed).url === 'string';
 
-const TORRENT_LINK = /^magnet:\?|\.torrent(?:[?#]|$)/i;
-
 function toArticle(article: QbtRssArticle): RssArticle {
-  // torrentURL : lien du .torrent ou lien magnet. Le lien de l'article n'est retenu que s'il
-  // désigne lui-même un torrent (sinon c'est une page web, que qBittorrent ne saurait ajouter).
-  const link = article.link && TORRENT_LINK.test(article.link) ? article.link : null;
+  // torrentURL : lien du .torrent ou lien magnet ; à défaut, le lien de l'article (certains
+  // flux n'en ont pas d'autre, ex. download.php?id=…). Il est vérifié avant tout ajout, et
+  // un contenu qui n'est pas un .torrent est refusé.
+  const link = article.link && /^(?:magnet:\?|https?:\/\/)/i.test(article.link) ? article.link : null;
   return {
     id: article.id,
     title: article.title || article.id,
@@ -342,6 +341,12 @@ export class RssService {
     if (!rules.some(([existing]) => existing === name)) throw notFound('Règle introuvable');
     const result = await this.#qbt.rssMatchingArticles(ruleKey(username, name));
     return [...new Set(Object.values(result).flat())].slice(0, 100);
+  }
+
+  /** La règle existe-t-elle et est-elle toujours active ? */
+  async ruleEnabled(username: string, name: string): Promise<boolean> {
+    const rules = await this.#qbt.rssRules();
+    return rules[ruleKey(username, name)]?.enabled === true;
   }
 
   /** Désactive les règles actives d'un utilisateur ; renvoie leur nombre. */

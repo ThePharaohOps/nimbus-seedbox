@@ -54,7 +54,7 @@ describe('notifications : réglages', () => {
     const stored = db.prepare("SELECT value FROM settings WHERE key = 'notifications'").get() as { value: string };
     expect(stored.value).not.toContain('jeton-secret');
     const view = notifications.publicSettings();
-    expect(view).toMatchObject({ channel: 'discord', urlHint: 'discord.com' });
+    expect(view).toMatchObject({ channel: 'discord', urlHint: 'https://discord.com' });
     expect(JSON.stringify(view)).not.toContain('jeton-secret');
     // Rechargé depuis la base (redémarrage) : réglages identiques.
     expect(new NotificationService(db, new SecretBox('x'.repeat(48)), 'Nimbus').publicSettings()).toEqual(view);
@@ -136,6 +136,28 @@ describe('notifications : envoi', () => {
     notifications.loginBlocked('203.0.113.7', 'alice');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(received).toHaveLength(0);
+  });
+});
+
+describe('notifications : surveillance du tunnel', () => {
+  it('distingue tunnel coupé, état inconnu et retour', async () => {
+    vi.useFakeTimers();
+    const states = ['up', 'up', 'unknown', 'down', 'up'] as const;
+    let i = 0;
+    const notifications = service();
+    try {
+      notifications.save(notifications.resolve(input({}), 'fr'));
+      notifications.startMonitoring({ warn() {}, info() {} } as never, {
+        tunnel: async () => states[Math.min(i++, states.length - 1)]!,
+        disk: async () => ({ total: 100, free: 50 }),
+      });
+      for (let step = 0; step < states.length; step++) await vi.advanceTimersByTimeAsync(30_000);
+    } finally {
+      notifications.stop();
+      vi.useRealTimers();
+    }
+    await vi.waitFor(() => expect(received).toHaveLength(3));
+    expect(received.map((r) => r.body.title)).toEqual(['Tunnel non vérifié', 'Tunnel coupé', 'Tunnel rétabli']);
   });
 });
 

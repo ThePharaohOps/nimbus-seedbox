@@ -155,6 +155,15 @@ export function NotificationsPage() {
 
   const saved = data.settings;
   const sameChannel = draft.channel === saved.channel;
+  // Le serveur ne réutilise le jeton enregistré que vers la même origine (même serveur ntfy).
+  const draftOrigin = (() => {
+    try {
+      return draft.url.trim() ? new URL(draft.url.trim()).origin : saved.urlHint;
+    } catch {
+      return null;
+    }
+  })();
+  const keepsToken = sameChannel && saved.hasToken && draftOrigin === saved.urlHint;
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   // Secrets vides : le serveur conserve ceux déjà enregistrés pour ce canal.
@@ -204,7 +213,7 @@ export function NotificationsPage() {
   );
 
   const tokenField = (label: string, hint: string, removable: boolean) => (
-    <Field label={label} hint={sameChannel && saved.hasToken ? t.keepToken : hint}>
+    <Field label={label} hint={keepsToken ? t.keepToken : hint}>
       {(id, describedBy) => (
         <div className="space-y-2">
           <PasswordInput
@@ -216,7 +225,7 @@ export function NotificationsPage() {
             autoComplete="off"
             className="font-mono text-[13px]"
           />
-          {removable && sameChannel && saved.hasToken && (
+          {removable && keepsToken && (
             <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
               <Checkbox checked={draft.clearToken} onChange={(e) => set({ clearToken: e.target.checked, token: '' })} />
               {t.clearToken}

@@ -20,12 +20,11 @@ async function main(): Promise<void> {
   ctx.sync.start(log, () => onQbittorrentConnected(ctx, log));
   ctx.sync.onTorrentCompleted((torrent) => ctx.notifications.torrentCompleted(torrent.name));
   ctx.notifications.startMonitoring(log, {
-    // true/false : tunnel WARP actif ou coupé ; null : rien à surveiller, ou état inconnu
-    // (fichier d'état absent ou périmé : on ne sait pas si le tunnel est coupé).
+    // Pas de WARP, ou pas encore d'état : rien à surveiller. Fichier d'état périmé : inconnu.
     tunnel: async () => {
       const status = await ctx.privacy.status();
-      if (status.mode !== 'warp' || status.state === 'unknown') return null;
-      return status.state === 'protected';
+      if (status.mode !== 'warp' || status.checkedAt === null) return null;
+      return status.state === 'protected' ? 'up' : status.state === 'down' ? 'down' : 'unknown';
     },
     disk: () => ctx.files.disk(),
   });

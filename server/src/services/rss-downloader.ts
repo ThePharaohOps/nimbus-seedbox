@@ -7,6 +7,10 @@ import type { UserRow } from './users.ts';
 
 const INTERVAL_MS = 2 * 60_000;
 const TRIGGER_DELAY_MS = 5_000;
+/** Échecs passagers tolérés avant d'abandonner un article (marqué lu). */
+const MAX_ATTEMPTS = 5;
+/** Erreurs définitives : l'article est marqué lu, inutile de réessayer. */
+const PERMANENT = new Set(['INVALID_URL', 'INVALID_MAGNET', 'ADD_FAILED', 'INVALID_TORRENT', 'FETCH_REJECTED']);
 
 const toAuthUser = (row: UserRow): AuthUser => ({
   id: row.id,
@@ -31,6 +35,10 @@ export class RssAutoDownloader {
   #timer: NodeJS.Timeout | null = null;
   #soon: NodeJS.Timeout | null = null;
   #running: Promise<void> | null = null;
+  /** Demande de passage arrivée pendant un passage : un autre suivra. */
+  #again = false;
+  /** Échecs passagers par article (« utilisateur:flux:article »). */
+  readonly #attempts = new Map<string, number>();
 
   start(ctx: AppContext, log: FastifyBaseLogger): void {
     this.#ctx = ctx;
@@ -55,12 +63,20 @@ export class RssAutoDownloader {
     this.#soon.unref();
   }
 
-  /** Un passage complet ; jamais deux en parallèle. */
+  /** Un passage complet ; jamais deux en parallèle (une demande en cours de route en relance un). */
   run(): Promise<void> {
-    this.#running ??= this.#runOnce()
+    if (this.#running) {
+      this.#again = true;
+      return this.#running;
+    }
+    this.#running = this.#runOnce()
       .catch((error: unknown) => this.#log?.warn({ err: error }, 'Téléchargement automatique RSS'))
       .finally(() => {
         this.#running = null;
+        if (this.#again) {
+          this.#again = false;
+          void this.run();
+        }
       });
     return this.#running;
   }
@@ -91,6 +107,9 @@ export class RssAutoDownloader {
       return;
     }
     for (const download of await ctx.rss.pending(user.username, smart)) {
+      // Un passage peut durer : la règle ou le compte ont pu être désactivés entre-temps.
+      if (ctx.users.findById(user.id)?.disabled || !(await ctx.rss.ruleEnabled(user.username, download.rule))) continue;
+      const key = `${user.username}:${download.feed}:${download.article.id}`;
       try {
         await addTorrentFromUrl(
           ctx,
@@ -103,6 +122,7 @@ export class RssAutoDownloader {
           },
         );
         await ctx.rss.recordDownload(user.username, download);
+        this.#attempts.delete(key);
         this.#log?.info(
           { user: user.username, rule: download.rule, title: download.article.title },
           'Ajout RSS automatique',
@@ -114,14 +134,13 @@ export class RssAutoDownloader {
           await ctx.rss.disableRules(user.username);
           return;
         }
-        // Lien refusé ou torrent déjà présent : inutile de réessayer cet article.
-        if (
-          code === 'INVALID_URL' ||
-          code === 'INVALID_MAGNET' ||
-          code === 'ADD_FAILED' ||
-          code === 'INVALID_TORRENT'
-        ) {
+        // Échec définitif, ou passager mais répété : l'article est abandonné (marqué lu).
+        const attempts = (this.#attempts.get(key) ?? 0) + 1;
+        if ((code !== null && PERMANENT.has(code)) || attempts >= MAX_ATTEMPTS) {
+          this.#attempts.delete(key);
           await ctx.rss.markRead(user.username, download.feed, download.article.id);
+        } else {
+          this.#attempts.set(key, attempts);
         }
         this.#log?.warn(
           { user: user.username, rule: download.rule, title: download.article.title, reason: (error as Error).message },

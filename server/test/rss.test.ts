@@ -143,8 +143,8 @@ describe('RSS : cloisonnement par utilisateur', () => {
     // URL affichée sans l'ancre de Nimbus ; articles récents d'abord.
     expect(alice.feeds[0]).toMatchObject({ name: 'Séries', url: FEED });
     expect(alice.feeds[0]!.articles.map((a) => a.id)).toEqual(['a4', 'a3', 'a2', 'a1']);
-    // Un lien d'article qui n'est qu'une page web n'est pas proposé au téléchargement.
-    expect(alice.feeds[0]!.articles.find((a) => a.id === 'a4')!.url).toBeNull();
+    // Sans lien de torrent, le lien de l'article sert de repli (vérifié au téléchargement).
+    expect(alice.feeds[0]!.articles.find((a) => a.id === 'a4')!.url).toBe('https://93.184.215.14/article/4');
     expect((await rss.list('carol')).feeds).toEqual([]);
   });
 

@@ -18,6 +18,9 @@ export const CHANNELS = ['ntfy', 'discord', 'telegram', 'webhook'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 export const EVENTS = ['torrentCompleted', 'tunnel', 'diskLow', 'loginBlocked'] as const;
+
+/** État du tunnel WARP : actif, coupé, ou inconnu (le conteneur ne donne plus de nouvelles). */
+export type TunnelState = 'up' | 'down' | 'unknown';
 export type NotificationEvent = (typeof EVENTS)[number];
 
 export interface NotificationSettings {
@@ -88,6 +91,9 @@ const TEXT = {
       'Le coupe-circuit bloque qBittorrent : l’adresse du serveur reste masquée. Les transferts reprendront au retour du tunnel.',
     tunnelUp: 'Tunnel rétabli',
     tunnelUpBody: 'La connexion protégée est revenue : les transferts reprennent.',
+    tunnelUnknown: 'Tunnel non vérifié',
+    tunnelUnknownBody:
+      'Le conteneur WARP ne donne plus de nouvelles depuis plus de 3 minutes : les transferts sont probablement interrompus. Le coupe-circuit reste actif.',
     diskLow: 'Espace disque faible',
     diskLowBody: (free: string, pct: number, total: string) => `Il reste ${free} (${pct} %) sur ${total}.`,
     loginBlocked: 'Connexions bloquées',
@@ -106,6 +112,9 @@ const TEXT = {
       'The kill-switch blocks qBittorrent: the server’s address stays hidden. Transfers will resume when the tunnel is back.',
     tunnelUp: 'Tunnel restored',
     tunnelUpBody: 'The protected connection is back: transfers are resuming.',
+    tunnelUnknown: 'Tunnel not verified',
+    tunnelUnknownBody:
+      'The WARP container has not reported for more than 3 minutes: transfers are probably stopped. The kill-switch stays active.',
     diskLow: 'Low disk space',
     diskLowBody: (free: string, pct: number, total: string) => `${free} (${pct}%) left out of ${total}.`,
     loginBlocked: 'Sign-ins blocked',
@@ -182,7 +191,7 @@ export class NotificationService {
   #completed: string[] = [];
   #completedTimer: NodeJS.Timeout | null = null;
   #monitor: NodeJS.Timeout | null = null;
-  #tunnelUp: boolean | null = null;
+  #tunnel: TunnelState | null = null;
   #diskAlerted = false;
   #ticks = 0;
 
@@ -214,17 +223,10 @@ export class NotificationService {
 
   publicSettings(): PublicNotificationSettings {
     const s = this.#settings;
-    let urlHint: string | null = null;
-    if (s.url) {
-      try {
-        urlHint = new URL(s.url).host;
-      } catch {
-        urlHint = null;
-      }
-    }
     return {
       channel: s.channel,
-      urlHint,
+      // Origine seule (schéma, hôte, port) : le chemin d'un webhook contient souvent son jeton.
+      urlHint: origin(s.url),
       hasToken: s.token !== '',
       chatId: s.chatId,
       events: { ...s.events },
@@ -302,7 +304,7 @@ export class NotificationService {
   startMonitoring(
     log: FastifyBaseLogger,
     sources: {
-      tunnel: () => Promise<boolean | null>;
+      tunnel: () => Promise<TunnelState | null>;
       disk: () => Promise<{ total: number; free: number }>;
     },
   ): void {
@@ -329,15 +331,18 @@ export class NotificationService {
     }
   }
 
-  async #checkTunnel(up: boolean | null): Promise<void> {
-    // null : pas de tunnel à surveiller (ni WARP ni VPN vérifiable).
-    if (up === null) return;
-    const previous = this.#tunnelUp;
-    this.#tunnelUp = up;
-    if (previous === null || previous === up) return;
+  async #checkTunnel(state: TunnelState | null): Promise<void> {
+    // null : rien à surveiller (pas de WARP) ou pas encore d'état.
+    if (state === null) return;
+    const previous = this.#tunnel;
+    this.#tunnel = state;
+    if (previous === null || previous === state) return;
     if (!this.enabled || !this.#settings.events.tunnel) return;
     const t = TEXT[this.#settings.lang];
-    this.#dispatch(up ? { title: t.tunnelUp, body: t.tunnelUpBody } : { title: t.tunnelDown, body: t.tunnelDownBody });
+    if (state === 'up') this.#dispatch({ title: t.tunnelUp, body: t.tunnelUpBody });
+    else if (state === 'down') this.#dispatch({ title: t.tunnelDown, body: t.tunnelDownBody });
+    // Inconnu : signalé seulement s'il était actif (après « coupé », rien de nouveau à dire).
+    else if (previous === 'up') this.#dispatch({ title: t.tunnelUnknown, body: t.tunnelUnknownBody });
   }
 
   async #checkDisk(disk: { total: number; free: number }): Promise<void> {

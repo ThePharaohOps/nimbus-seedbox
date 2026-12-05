@@ -63,60 +63,75 @@ function fileName(url: URL, disposition: string | undefined): string {
 }
 
 /**
+ * Échec définitif (réponse 4xx, contenu qui n'est pas un .torrent, fichier trop gros…) :
+ * inutile de réessayer. Les autres erreurs (réseau, délai, 5xx) sont passagères.
+ */
+export class PermanentFetchError extends Error {}
+
+/**
  * Télécharge un fichier .torrent depuis une adresse publique : redirections revalidées
- * (3 au plus), 10 Mo au plus, 20 s au plus, contenu bencode vérifié.
+ * (3 au plus), 10 Mo au plus, 20 s au plus pour l'ensemble (connexions, redirections et
+ * lecture comprises : un serveur qui envoie un octet de temps en temps est coupé),
+ * contenu bencode vérifié.
  */
 export async function fetchTorrentFile(
   raw: string,
   options: { maxBytes?: number; timeoutMs?: number; maxRedirects?: number } = {},
 ): Promise<{ name: string; data: Buffer }> {
   const maxBytes = options.maxBytes ?? 10 * 1024 * 1024;
-  const timeoutMs = options.timeoutMs ?? 20_000;
+  const signal = AbortSignal.timeout(options.timeoutMs ?? 20_000);
   let url = raw.trim();
-  for (let hop = 0; hop <= (options.maxRedirects ?? 3); hop++) {
-    const error = publicHttpUrlError(url);
-    if (error) throw new UnsafeUrlError(error);
-    const target = new URL(url);
-    const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
-      const client = target.protocol === 'https:' ? https : http;
-      const request = client.get(target, {
-        lookup: publicLookup as never,
-        timeout: timeoutMs,
-        headers: { 'User-Agent': 'Nimbus', Accept: 'application/x-bittorrent, */*;q=0.5' },
+  try {
+    for (let hop = 0; hop <= (options.maxRedirects ?? 3); hop++) {
+      const error = publicHttpUrlError(url);
+      if (error) throw new UnsafeUrlError(error);
+      const target = new URL(url);
+      const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
+        const client = target.protocol === 'https:' ? https : http;
+        const request = client.get(target, {
+          lookup: publicLookup as never,
+          signal,
+          headers: { 'User-Agent': 'Nimbus', Accept: 'application/x-bittorrent, */*;q=0.5' },
+        });
+        request.on('response', resolve);
+        request.on('error', reject);
       });
-      request.on('response', resolve);
-      request.on('timeout', () => request.destroy(new Error('délai dépassé')));
-      request.on('error', reject);
-    });
-    const status = response.statusCode ?? 0;
-    if (status >= 300 && status < 400 && response.headers.location) {
-      response.resume();
-      url = new URL(response.headers.location, target).toString();
-      continue;
-    }
-    if (status !== 200) {
-      response.resume();
-      throw new Error(`HTTP ${status}`);
-    }
-    const declared = Number(response.headers['content-length'] ?? 0);
-    if (declared > maxBytes) {
-      response.destroy();
-      throw new Error('fichier trop volumineux');
-    }
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of response) {
-      size += (chunk as Buffer).length;
-      if (size > maxBytes) {
-        response.destroy();
-        throw new Error('fichier trop volumineux');
+      const status = response.statusCode ?? 0;
+      if (status >= 300 && status < 400 && response.headers.location) {
+        response.resume();
+        url = new URL(response.headers.location, target).toString();
+        continue;
       }
-      chunks.push(chunk as Buffer);
+      if (status !== 200) {
+        response.resume();
+        // 4xx (hors 408 et 429) : le lien est mauvais ; le reste peut se résoudre seul.
+        const permanent = status >= 400 && status < 500 && status !== 408 && status !== 429;
+        throw permanent ? new PermanentFetchError(`HTTP ${status}`) : new Error(`HTTP ${status}`);
+      }
+      if (Number(response.headers['content-length'] ?? 0) > maxBytes) {
+        response.destroy();
+        throw new PermanentFetchError('fichier trop volumineux');
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of response) {
+        size += (chunk as Buffer).length;
+        if (size > maxBytes) {
+          response.destroy();
+          throw new PermanentFetchError('fichier trop volumineux');
+        }
+        chunks.push(chunk as Buffer);
+      }
+      const data = Buffer.concat(chunks);
+      // Un .torrent est un dictionnaire bencode : il commence par « d ».
+      if (data[0] !== 0x64) throw new PermanentFetchError('ce n’est pas un fichier .torrent');
+      return { name: fileName(target, response.headers['content-disposition']), data };
     }
-    const data = Buffer.concat(chunks);
-    // Un .torrent est un dictionnaire bencode : il commence par « d ».
-    if (data[0] !== 0x64) throw new Error('ce n’est pas un fichier .torrent');
-    return { name: fileName(target, response.headers['content-disposition']), data };
+  } catch (error) {
+    if (signal.aborted && !(error instanceof UnsafeUrlError) && !(error instanceof PermanentFetchError)) {
+      throw new Error('délai dépassé');
+    }
+    throw error;
   }
-  throw new Error('trop de redirections');
+  throw new PermanentFetchError('trop de redirections');
 }
