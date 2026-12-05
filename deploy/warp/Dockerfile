@@ -3,7 +3,7 @@
 # en mode tunnel complet, avec coupe-circuit nftables. qBittorrent partage son réseau
 # (network_mode: service:warp) : ses pairs voient une IP Cloudflare, jamais celle du serveur.
 
-FROM ubuntu:24.04
+FROM ubuntu:25.10
 
 # Version épinglée du client ; mettre à jour ici puis reconstruire (voir README, « Option WARP »).
 ARG WARP_VERSION=2026.9.3927.0
