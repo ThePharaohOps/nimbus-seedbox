@@ -26,6 +26,11 @@ updates:
     groups:
       docker-minor-patch:
         update-types: [minor, patch]
+    # Client WARP : Ubuntu LTS uniquement (Cloudflare ne publie pas de dépôt pour les
+    # versions intermédiaires). À mettre à jour lors du passage à la LTS suivante (28.04).
+    ignore:
+      - dependency-name: ubuntu
+        versions: ['26.10', '27.04', '27.10']
 
   # Images de la pile : qBittorrent, Caddy, Gluetun
   - package-ecosystem: docker-compose

@@ -3,7 +3,9 @@
 # en mode tunnel complet, avec coupe-circuit nftables. qBittorrent partage son réseau
 # (network_mode: service:warp) : ses pairs voient une IP Cloudflare, jamais celle du serveur.
 
-FROM ubuntu:24.04
+# Ubuntu LTS uniquement : Cloudflare publie un dépôt WARP par version LTS, pas pour les
+# versions intermédiaires (9 mois de support).
+FROM ubuntu:26.04
 
 # Version épinglée du client ; mettre à jour ici puis reconstruire (voir README, « Option WARP »).
 ARG WARP_VERSION=2026.9.3927.0
@@ -19,7 +21,8 @@ RUN apt-get update \
       echo "Empreinte inattendue (attendue : ${WARP_KEY_FINGERPRINT})" >&2; exit 1; fi \
  && gpg --dearmor -o /usr/share/keyrings/cloudflare-warp.gpg /tmp/warp.asc \
  && rm /tmp/warp.asc \
- && echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp.gpg] https://pkg.cloudflareclient.com/ noble main" \
+ && . /etc/os-release \
+ && echo "deb [signed-by=/usr/share/keyrings/cloudflare-warp.gpg] https://pkg.cloudflareclient.com/ ${VERSION_CODENAME} main" \
       > /etc/apt/sources.list.d/cloudflare-client.list \
  && apt-get update \
  && if ! apt-cache madison cloudflare-warp | grep -qF " ${WARP_VERSION} "; then \
