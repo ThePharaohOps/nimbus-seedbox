@@ -2,6 +2,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   ArrowDownUp,
   FileX,
+  Fingerprint,
   KeyRound,
   Link2,
   LogIn,
@@ -38,6 +39,8 @@ const ACTIONS: Record<string, { icon: LucideIcon; alert?: boolean }> = {
   'auth.recovery_codes_regenerated': { icon: ShieldCheck },
   'auth.recovery_code_used': { icon: ShieldAlert, alert: true },
   'auth.session_revoked': { icon: LogOut },
+  'auth.passkey_added': { icon: Fingerprint },
+  'auth.passkey_removed': { icon: Fingerprint },
   'user.created': { icon: UserCog },
   'user.updated': { icon: UserCog },
   'user.deleted': { icon: UserCog, alert: true },
@@ -71,6 +74,8 @@ const messages = defineMessages({
       'auth.recovery_codes_regenerated': 'Codes de secours régénérés',
       'auth.recovery_code_used': 'Code de secours utilisé',
       'auth.session_revoked': 'Session révoquée',
+      'auth.passkey_added': 'Passkey ajoutée',
+      'auth.passkey_removed': 'Passkey supprimée',
       'user.created': 'Utilisateur créé',
       'user.updated': 'Utilisateur modifié',
       'user.deleted': 'Utilisateur supprimé',
@@ -103,6 +108,9 @@ const messages = defineMessages({
     withTotp: 'avec double authentification',
     withRecovery: 'avec un code de secours',
     withPassword: 'par mot de passe',
+    withPasskey: 'avec une passkey',
+    wrongPasskey: 'passkey refusée',
+    synced: 'synchronisée',
     wrong2fa: 'code 2FA incorrect',
     accountDisabled: 'compte désactivé',
     wrongPassword: 'mot de passe incorrect',
@@ -132,6 +140,8 @@ const messages = defineMessages({
       'auth.recovery_codes_regenerated': 'Recovery codes regenerated',
       'auth.recovery_code_used': 'Recovery code used',
       'auth.session_revoked': 'Session revoked',
+      'auth.passkey_added': 'Passkey added',
+      'auth.passkey_removed': 'Passkey removed',
       'user.created': 'User created',
       'user.updated': 'User updated',
       'user.deleted': 'User deleted',
@@ -164,6 +174,9 @@ const messages = defineMessages({
     withTotp: 'with two-factor authentication',
     withRecovery: 'with a recovery code',
     withPassword: 'with a password',
+    withPasskey: 'with a passkey',
+    wrongPasskey: 'passkey rejected',
+    synced: 'synced',
     wrong2fa: 'wrong 2FA code',
     accountDisabled: 'account disabled',
     wrongPassword: 'wrong password',
@@ -188,9 +201,22 @@ function describe(entry: AuditEntry): string | null {
   const t = messagesFor(messages);
   const d = entry.details ?? {};
   if (entry.action === 'auth.login')
-    return d.method === 'totp' ? t.withTotp : d.method === 'recovery_code' ? t.withRecovery : t.withPassword;
+    return d.method === 'totp'
+      ? t.withTotp
+      : d.method === 'recovery_code'
+        ? t.withRecovery
+        : d.method === 'passkey'
+          ? t.withPasskey
+          : t.withPassword;
   if (entry.action === 'auth.login_failed')
-    return d.reason === '2fa' ? t.wrong2fa : d.reason === 'disabled' ? t.accountDisabled : t.wrongPassword;
+    return d.reason === '2fa'
+      ? t.wrong2fa
+      : d.reason === 'disabled'
+        ? t.accountDisabled
+        : d.reason === 'passkey'
+          ? t.wrongPasskey
+          : t.wrongPassword;
+  if (entry.action === 'auth.passkey_added') return d.synced ? t.synced : null;
   if (entry.action === 'torrent.added') return t.torrents(Number(d.count ?? 1));
   if (entry.action === 'torrent.deleted')
     return `${t.torrents(Number(d.count ?? 1))}${d.deleteFiles ? t.filesDeleted : ''}`;

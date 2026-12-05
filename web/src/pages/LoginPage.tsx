@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, KeyRound, LogIn, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { ArrowLeft, Fingerprint, KeyRound, LogIn, ShieldCheck, User as UserIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { AuthLayout } from '../components/AuthLayout.tsx';
@@ -8,8 +8,15 @@ import { Banner } from '../components/ui/feedback.tsx';
 import { Field, Input, PasswordInput } from '../components/ui/form.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { defineMessages, useMessages } from '../lib/i18n.tsx';
-import { queryKeys, resetStatsHistory, useMe } from '../lib/queries.ts';
+import { queryKeys, resetStatsHistory, useMe, useMeta } from '../lib/queries.ts';
 import type { User } from '../lib/types.ts';
+import {
+  autofillSupported,
+  getPasskey,
+  isPasskeyAbort,
+  passkeyErrorMessage,
+  passkeysSupported,
+} from '../lib/webauthn.ts';
 
 const messages = defineMessages({
   fr: {
@@ -30,6 +37,8 @@ const messages = defineMessages({
     back: 'Retour',
     useApp: 'Utiliser l’application',
     useRecovery: 'Utiliser un code de secours',
+    or: 'ou',
+    passkey: 'Se connecter avec une passkey',
   },
   en: {
     loginFailed: 'Unable to sign in',
@@ -49,6 +58,8 @@ const messages = defineMessages({
     back: 'Back',
     useApp: 'Use the app',
     useRecovery: 'Use a recovery code',
+    or: 'or',
+    passkey: 'Sign in with a passkey',
   },
 });
 
@@ -68,10 +79,41 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
+  const { data: meta } = useMeta();
+  const passkeysOn = Boolean(meta?.passkeys) && passkeysSupported();
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const autofillRef = useRef<AbortController | null>(null);
+  const [autofillRun, setAutofillRun] = useState(0);
+  const autofillFailures = useRef(0);
+  const signedIn = Boolean(me);
 
   useEffect(() => {
     if (challenge) codeRef.current?.focus();
   }, [challenge, useRecovery]);
+
+  // Saisie automatique : le navigateur propose les passkeys dès le champ identifiant. La
+  // demande reste en attente ; elle est annulée en quittant la page ou à l'étape 2FA.
+  useEffect(() => {
+    if (!passkeysOn || challenge || signedIn) return;
+    const controller = new AbortController();
+    autofillRef.current = controller;
+    void (async () => {
+      const options = (await autofillSupported()) ? await api.passkeyLoginOptions().catch(() => null) : null;
+      if (!options || controller.signal.aborted) return;
+      try {
+        const credential = await getPasskey(options, { autofill: true, signal: controller.signal });
+        const result = await api.loginWithPasskey(options.challenge, credential);
+        finish(result.user);
+      } catch (err) {
+        if (controller.signal.aborted || isPasskeyAbort(err)) return;
+        setError(passkeyErrorMessage(err));
+        // Nouvelle demande (nouveau défi) pour essayer une autre passkey ; bornée, au cas où
+        // un gestionnaire répondrait seul et enchaînerait les refus.
+        if (++autofillFailures.current < 3) setAutofillRun((n) => n + 1);
+      }
+    })();
+    return () => controller.abort();
+  }, [passkeysOn, challenge, signedIn, autofillRun]);
 
   if (me) return <Navigate to={from} replace />;
 
@@ -100,6 +142,25 @@ export function LoginPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const submitPasskey = async () => {
+    // Une seule demande WebAuthn à la fois : la saisie automatique s'efface.
+    autofillRef.current?.abort();
+    setError(null);
+    setPasskeyBusy(true);
+    try {
+      const options = await api.passkeyLoginOptions();
+      const credential = await getPasskey(options);
+      const result = await api.loginWithPasskey(options.challenge, credential);
+      finish(result.user);
+      return;
+    } catch (err) {
+      if (!isPasskeyAbort(err)) setError(passkeyErrorMessage(err));
+    } finally {
+      setPasskeyBusy(false);
+    }
+    setAutofillRun((n) => n + 1);
   };
 
   const submitCode = async (value = code) => {
@@ -138,7 +199,7 @@ export function LoginPage() {
                   icon={<UserIcon className="size-4" />}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  autoComplete="username"
+                  autoComplete={passkeysOn ? 'username webauthn' : 'username'}
                   autoCapitalize="none"
                   spellCheck={false}
                   autoFocus
@@ -170,6 +231,26 @@ export function LoginPage() {
           >
             {t.signIn}
           </Button>
+          {passkeysOn && (
+            <>
+              <div className="flex items-center gap-3 text-xs text-ink-3">
+                <span className="h-px flex-1 bg-line" />
+                {t.or}
+                <span className="h-px flex-1 bg-line" />
+              </div>
+              <Button
+                type="button"
+                size="lg"
+                className="w-full"
+                loading={passkeyBusy}
+                disabled={busy}
+                icon={<Fingerprint className="size-4" />}
+                onClick={() => void submitPasskey()}
+              >
+                {t.passkey}
+              </Button>
+            </>
+          )}
           <p className="text-center text-xs text-ink-3">{t.forgot}</p>
         </form>
       ) : (

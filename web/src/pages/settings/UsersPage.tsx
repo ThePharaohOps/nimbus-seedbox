@@ -46,11 +46,11 @@ const messages = defineMessages({
     quotaHint: 'Vide = illimité',
     disabledAccount: 'Compte désactivé',
     disabledAccountText: 'L’utilisateur est déconnecté et ne peut plus se connecter. Ses données sont conservées.',
-    reset2faTitle: (name: string) => `Réinitialiser la 2FA de ${name} ?`,
+    reset2faTitle: (name: string) => `Réinitialiser la 2FA et les passkeys de ${name} ?`,
     reset2faText:
-      'L’utilisateur pourra se connecter avec son seul mot de passe, puis réactiver la double authentification.',
+      'Sa double authentification et ses passkeys seront supprimées (appareil perdu, par exemple). L’utilisateur pourra se connecter avec son seul mot de passe, puis les reconfigurer.',
     reset: 'Réinitialiser',
-    reset2faDone: 'Double authentification réinitialisée',
+    reset2faDone: 'Double authentification et passkeys réinitialisées',
     actionFailed: 'Action impossible',
     deleteTitle: (name: string) => `Supprimer ${name} ?`,
     deleteText: (torrents: string, size: string) =>
@@ -71,7 +71,8 @@ const messages = defineMessages({
     torrents: (n: number) => `${n} torrent${n > 1 ? 's' : ''}`,
     storageOf: (name: string) => `Stockage de ${name}`,
     editAction: 'Modifier',
-    reset2fa: 'Réinitialiser la 2FA',
+    reset2fa: 'Réinitialiser 2FA et passkeys',
+    passkeyBadge: (n: number): string => (n > 1 ? `${n} passkeys` : 'Passkey'),
     delete: 'Supprimer…',
     actionsFor: (name: string) => `Actions pour ${name}`,
   },
@@ -101,11 +102,11 @@ const messages = defineMessages({
     quotaHint: 'Empty = unlimited',
     disabledAccount: 'Account disabled',
     disabledAccountText: 'The user is signed out and can no longer sign in. Their data is kept.',
-    reset2faTitle: (name: string) => `Reset 2FA for ${name}?`,
+    reset2faTitle: (name: string) => `Reset 2FA and passkeys for ${name}?`,
     reset2faText:
-      'The user will be able to sign in with their password alone, then enable two-factor authentication again.',
+      'Their two-factor authentication and passkeys will be removed (for a lost device, for example). The user will be able to sign in with their password alone, then set them up again.',
     reset: 'Reset',
-    reset2faDone: 'Two-factor authentication reset',
+    reset2faDone: 'Two-factor authentication and passkeys reset',
     actionFailed: 'Action failed',
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteText: (torrents: string, size: string) =>
@@ -126,7 +127,8 @@ const messages = defineMessages({
     torrents: (n: number) => `${n} torrent${n === 1 ? '' : 's'}`,
     storageOf: (name: string) => `Storage of ${name}`,
     editAction: 'Edit',
-    reset2fa: 'Reset 2FA',
+    reset2fa: 'Reset 2FA and passkeys',
+    passkeyBadge: (n: number): string => (n > 1 ? `${n} passkeys` : 'Passkey'),
     delete: 'Delete…',
     actionsFor: (name: string) => `Actions for ${name}`,
   },
@@ -422,6 +424,7 @@ export function UsersPage() {
                       {user.id === me?.user.id && <span className="text-xs font-normal text-ink-3">{t.you}</span>}
                       {user.role === 'admin' && <Badge tone="brand">{t.admin}</Badge>}
                       {user.twoFactorEnabled && <Badge tone="good">2FA</Badge>}
+                      {user.passkeys > 0 && <Badge tone="good">{t.passkeyBadge(user.passkeys)}</Badge>}
                       {user.disabled && (
                         <Badge tone="critical" icon={<Ban className="size-3" />}>
                           {t.disabled}
@@ -460,7 +463,7 @@ export function UsersPage() {
                           setFormOpen(true);
                         },
                       },
-                      user.twoFactorEnabled && {
+                      (user.twoFactorEnabled || user.passkeys > 0) && {
                         label: t.reset2fa,
                         icon: <ShieldOff />,
                         onSelect: () => void reset2fa(user),

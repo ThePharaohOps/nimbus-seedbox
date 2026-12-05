@@ -14,12 +14,24 @@ export interface User {
 
 export interface AdminUser extends User {
   usage: { torrents: number; bytes: number };
+  passkeys: number;
 }
 
 export interface Meta {
   name: string;
   version: string;
   sharesEnabled: boolean;
+  /** Passkeys disponibles (PUBLIC_URL défini). */
+  passkeys: boolean;
+}
+
+export interface Passkey {
+  id: string;
+  name: string;
+  /** Sauvegardée et synchronisée entre appareils (trousseau iCloud, Google, gestionnaire…). */
+  backedUp: boolean;
+  createdAt: number;
+  lastUsedAt: number | null;
 }
 
 export interface Me {

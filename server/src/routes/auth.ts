@@ -34,7 +34,29 @@ const PasswordBody = z.object({
 const CodeBody = z.object({ code: z.string().trim().min(6).max(20) });
 const ConfirmBody = z.object({ password: z.string().min(1, 'Mot de passe requis').max(256) });
 
-const authLimit = { rateLimit: { max: 20, timeWindow: '1 minute' } };
+export const authLimit = { rateLimit: { max: 20, timeWindow: '1 minute' } };
+
+/** Ouvre une session après une connexion réussie (mot de passe, 2FA ou passkey). */
+export function completeLogin(
+  ctx: AppContext,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  user: UserRow,
+  method: string,
+) {
+  // Nouvelle session à chaque connexion (pas de fixation de session possible).
+  const { token } = ctx.sessions.create(user.id, { ip: request.ip, userAgent: request.headers['user-agent'] });
+  ctx.users.update(user.id, { last_login_at: Date.now(), last_login_ip: request.ip });
+  setSessionCookie(ctx, reply, token);
+  ctx.audit.record({
+    action: 'auth.login',
+    userId: user.id,
+    username: user.username,
+    ip: request.ip,
+    details: { method },
+  });
+  return { user: toPublicUser(ctx.users.findById(user.id)!) };
+}
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { users, sessions, audit, limits, challenges, box } = ctx;
@@ -51,21 +73,6 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
         'RATE_LIMITED',
       );
     }
-  }
-
-  function completeLogin(request: FastifyRequest, reply: FastifyReply, user: UserRow, method: string) {
-    // Nouvelle session à chaque connexion (pas de fixation de session possible).
-    const { token } = sessions.create(user.id, { ip: request.ip, userAgent: request.headers['user-agent'] });
-    users.update(user.id, { last_login_at: Date.now(), last_login_ip: request.ip });
-    setSessionCookie(ctx, reply, token);
-    audit.record({
-      action: 'auth.login',
-      userId: user.id,
-      username: user.username,
-      ip: request.ip,
-      details: { method },
-    });
-    return { user: toPublicUser(users.findById(user.id)!) };
   }
 
   app.post('/login', { config: authLimit }, async (request, reply) => {
@@ -109,7 +116,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
     if (user.totp_secret) {
       return { twoFactorRequired: true, challenge: challenges.create(user.id) };
     }
-    return completeLogin(request, reply, user, 'password');
+    return completeLogin(ctx, request, reply, user, 'password');
   });
 
   app.post('/login/2fa', { config: authLimit }, async (request, reply) => {
@@ -154,7 +161,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
       );
     }
     challenges.delete(challenge);
-    return completeLogin(request, reply, user, method);
+    return completeLogin(ctx, request, reply, user, method);
   });
 
   app.post('/logout', async (request, reply) => {

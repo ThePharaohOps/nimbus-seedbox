@@ -93,7 +93,7 @@ command with Docker.
 | **Notifications** | ntfy, Discord, Telegram or JSON webhook: download complete, WARP tunnel down or restored, low disk space, sign-ins blocked after too many failures |
 | **Privacy** | BitTorrent traffic through Cloudflare WARP (free) or a VPN, kill-switch, protection status visible to everyone, IP seen by peers shown to administrators |
 | **Multi-user** | Isolated spaces (each user only sees their own torrents and files), quotas, administrator / user roles |
-| **Security** | Argon2id, TOTP two-factor authentication with recovery codes, revocable sessions, CSRF protection, strict CSP, audit log (details in [SECURITY.md](SECURITY.md)) |
+| **Security** | Argon2id, passkeys (Face ID, Touch ID, Windows Hello, phone, security key), TOTP two-factor authentication with recovery codes, revocable sessions, CSRF protection, strict CSP, audit log (details in [SECURITY.md](SECURITY.md)) |
 | **Interface** | English and French, switchable from the sign-in page, the user menu or the account settings (API error messages follow the chosen language); light, dark or system theme; responsive; installable app (PWA) that opens magnet links |
 | **Administration** | Account management, qBittorrent settings (limits, queueing, ratio, privacy), filterable audit log, emergency command-line tool |
 
@@ -158,7 +158,8 @@ The script:
 > outside (next section). For a local trial, open `http://localhost:8080`, or forward that
 > port over SSH or VS Code.
 
-After your first login, enable two-factor authentication in **Settings › Security**.
+After your first login, add a passkey or enable two-factor authentication in
+**Settings › Security**.
 
 ## Going live over HTTPS
 
@@ -172,6 +173,7 @@ After your first login, enable two-factor authentication in **Settings › Secur
 
 `PUBLIC_URL` in `.env` must match the public URL **exactly**
 (e.g. `https://seedbox.example.com`). After any change: `docker compose up -d`.
+Passkeys are tied to this domain: if it changes, users have to create new ones.
 
 **Behind Cloudflare**: use `deploy/nginx/seedbox-cloudflare.conf` instead. It only accepts
 Cloudflare addresses, restores the visitors' real IP (`CF-Connecting-IP`), which the
@@ -285,7 +287,7 @@ All variables live in `.env` (commented template: `.env.example`).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `PUBLIC_URL` | — | Exact public URL (CSRF, `Secure` cookies, share links) |
+| `PUBLIC_URL` | — | Exact public URL (CSRF, `Secure` cookies, share links, passkeys) |
 | `APP_NAME` | `Nimbus` | Displayed name (white label) |
 | `NIMBUS_VERSION` | `latest` | Version of the published images (e.g. `1.1.0` to pin it) |
 | `PANEL_BIND` / `PANEL_PORT` | `127.0.0.1` / `8080` | Panel listening address on the host |
@@ -325,7 +327,7 @@ docker compose down                     # stop everything (data is kept)
 ```bash
 docker compose exec app node server/dist/cli.js list-users
 docker compose exec app node server/dist/cli.js reset-password admin   # new temporary password
-docker compose exec app node server/dist/cli.js disable-2fa alice      # lost phone
+docker compose exec app node server/dist/cli.js disable-2fa alice      # lost phone (also removes passkeys)
 docker compose exec app node server/dist/cli.js create-user bob --admin
 docker compose exec app node server/dist/cli.js enable-user alice
 docker compose exec app node server/dist/cli.js delete-user bob          # account without files
@@ -372,7 +374,7 @@ up after itself. Its actions remain visible in the audit log.
 
 ## Security
 
-In short: segmented network, qBittorrent never exposed, Argon2id, TOTP 2FA, revocable
+In short: segmented network, qBittorrent never exposed, Argon2id, passkeys, TOTP 2FA, revocable
 server-side sessions (`__Host-` cookie, `HttpOnly`, `SameSite=Strict`), triple CSRF
 protection, strict CSP without `unsafe-inline`, files served in a sandbox, path
 confinement (symbolic links included), secrets encrypted at rest (AES-256-GCM), rate
@@ -396,7 +398,7 @@ npm run dev                           # API on :8080, interface on http://localh
 | Command | Effect |
 |---|---|
 | `npm run dev` | API (hot reload, TypeScript run natively by Node) and interface (Vite) |
-| `npm test` | 144 tests: RFC 6238 vectors, Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, API integration (authentication, 2FA, CSRF, isolation, shares) |
+| `npm test` | 153 tests: RFC 6238 vectors, WebAuthn passkeys (software authenticator, tampering attempts), Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, API integration (authentication, 2FA, CSRF, isolation, shares) |
 | `npm run typecheck` | Strict TypeScript check of the server and the interface |
 | `npm run format:check` | Formatting check (Prettier) |
 | `npm run build` | Production build (interface + server) |
@@ -409,7 +411,7 @@ nimbus/
 ├── server/src/
 │   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin
 │   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, privacy, sessions, files…
-│   ├── lib/           password (Argon2id), totp, crypto (AES-GCM), zip (ZIP64), http-file
+│   ├── lib/           password (Argon2id), totp, webauthn + cbor, crypto (AES-GCM), zip (ZIP64), http-file
 │   ├── plugins/       security (CSP, CSRF), auth (sessions, guards)
 │   ├── cli.ts         admin tool + qBittorrent.conf preparation
 │   └── index.ts       startup

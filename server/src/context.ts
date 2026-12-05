@@ -6,6 +6,7 @@ import { AuditService } from './services/audit.ts';
 import { ChallengeStore } from './services/challenges.ts';
 import { FileService } from './services/files.ts';
 import { NotificationService } from './services/notifications.ts';
+import { PasskeyService, WebAuthnChallenges } from './services/passkeys.ts';
 import { PrivacyService } from './services/privacy.ts';
 import { RssAutoDownloader } from './services/rss-downloader.ts';
 import { RssService } from './services/rss.ts';
@@ -32,6 +33,8 @@ export interface AppContext {
   rssAuto: RssAutoDownloader;
   limits: { ip: AttemptLimiter; user: AttemptLimiter };
   challenges: ChallengeStore;
+  passkeys: PasskeyService;
+  webauthnChallenges: WebAuthnChallenges;
 }
 
 export function createContext(config: Config, db: Database): AppContext {
@@ -58,5 +61,7 @@ export function createContext(config: Config, db: Database): AppContext {
       user: new AttemptLimiter({ max: 20, windowMs: 60 * 60_000, blockMs: 15 * 60_000 }),
     },
     challenges: new ChallengeStore(),
+    passkeys: new PasskeyService(db),
+    webauthnChallenges: new WebAuthnChallenges(),
   };
 }

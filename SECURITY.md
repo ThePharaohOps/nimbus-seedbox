@@ -48,6 +48,18 @@ administrator (by design, they have access to everything).
   verification): no account enumeration.
 - **TOTP two-factor authentication** (RFC 6238), ±30 s tolerance, **replay protection** (a
   code already used is refused), 10 single-use recovery codes stored hashed.
+- **Passkeys (WebAuthn)**, verified by the server itself, with no third-party library:
+  ES256, EdDSA and RS256, discoverable credentials, attestation not requested. User
+  verification (biometrics or device PIN) is required when the passkey is created and at
+  every sign-in, so a passkey counts as two factors on its own and replaces both the
+  password and the 2FA code. The server checks the challenge (random, single-use, valid
+  5 minutes to create a passkey and 10 minutes to sign in), the origin (`PUBLIC_URL`, so a
+  phishing site cannot use the passkey), the RP ID hash, the presence and verification
+  flags and the signature. A signature counter that does not increase is refused (cloned
+  authenticator). Adding a passkey requires the current password, only the public key is
+  stored, and each user can have at most 20. Passkeys are disabled while `PUBLIC_URL` is
+  not set. Resetting 2FA (administrator or CLI) also removes the user's passkeys, and
+  failed passkey sign-ins count towards the per-IP limit.
 - Rate limiting: 10 failures per IP in 15 minutes and 20 failures per account in one hour
   trigger a 15-minute block. Each 2FA challenge allows at most 5 attempts and expires
   after 5 minutes. A global limiter comes on top (20 requests per minute on the

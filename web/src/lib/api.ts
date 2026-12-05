@@ -7,6 +7,7 @@ import type {
   Meta,
   NotificationInput,
   NotificationSettings,
+  Passkey,
   RssRuleInput,
   RssState,
   Peer,
@@ -22,6 +23,12 @@ import type {
   User,
 } from './types.ts';
 import { defineMessages, getLang, messagesFor } from './i18n.tsx';
+import type {
+  AuthenticationJSON,
+  PasskeyCreationOptions,
+  PasskeyRequestOptions,
+  RegistrationJSON,
+} from './webauthn.ts';
 
 const messages = defineMessages({
   fr: { network: 'Connexion au serveur impossible', status: (code: number) => `Erreur ${code}` },
@@ -121,6 +128,15 @@ export const api = {
   disable2fa: (password: string) => request<{ ok: true }>('POST', '/api/auth/2fa/disable', { password }),
   regenerateRecoveryCodes: (password: string) =>
     request<{ recoveryCodes: string[] }>('POST', '/api/auth/2fa/recovery-codes', { password }),
+  passkeys: () => request<{ passkeys: Passkey[] }>('GET', '/api/auth/passkeys'),
+  passkeyOptions: (password: string) =>
+    request<PasskeyCreationOptions>('POST', '/api/auth/passkeys/options', { password }),
+  addPasskey: (challenge: string, name: string, credential: RegistrationJSON) =>
+    request<{ passkey: Passkey }>('POST', '/api/auth/passkeys', { challenge, name, credential }),
+  removePasskey: (id: string) => request<{ ok: true }>('DELETE', `/api/auth/passkeys/${enc(id)}`),
+  passkeyLoginOptions: () => request<PasskeyRequestOptions>('POST', '/api/auth/login/passkey/options'),
+  loginWithPasskey: (challenge: string, credential: AuthenticationJSON) =>
+    request<{ user: User }>('POST', '/api/auth/login/passkey', { challenge, credential }),
 
   // Tableau de bord & torrents
   stats: (since: number) => request<Stats>('GET', `/api/stats?since=${since}`),

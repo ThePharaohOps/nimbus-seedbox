@@ -10,6 +10,8 @@ export type AuditAction =
   | 'auth.recovery_codes_regenerated'
   | 'auth.recovery_code_used'
   | 'auth.session_revoked'
+  | 'auth.passkey_added'
+  | 'auth.passkey_removed'
   | 'user.created'
   | 'user.updated'
   | 'user.deleted'

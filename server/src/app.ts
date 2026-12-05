@@ -13,6 +13,7 @@ import { registerAuth } from './plugins/auth.ts';
 import { registerSecurity } from './plugins/security.ts';
 import { adminRoutes, metaRoutes } from './routes/admin.ts';
 import { authRoutes } from './routes/auth.ts';
+import { passkeyRoutes } from './routes/passkeys.ts';
 import { fileRoutes } from './routes/files.ts';
 import { shareRoutes } from './routes/shares.ts';
 import { statsRoutes } from './routes/stats.ts';
@@ -114,6 +115,7 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
     async (api) => {
       await api.register(async (scope) => metaRoutes(scope, ctx));
       await api.register(async (scope) => authRoutes(scope, ctx), { prefix: '/auth' });
+      await api.register(async (scope) => passkeyRoutes(scope, ctx), { prefix: '/auth' });
       await api.register(async (scope) => userRoutes(scope, ctx), { prefix: '/users' });
       await api.register(async (scope) => torrentRoutes(scope, ctx), { prefix: '/torrents' });
       await api.register(async (scope) => fileRoutes(scope, ctx), { prefix: '/files' });

@@ -3,6 +3,28 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Passkeys (WebAuthn).** Sign in with Face ID, Touch ID, Windows Hello, a phone or a
+  security key, with no password or 2FA code: the device checks the user (biometrics or
+  PIN) and the passkey only works on the panel's address, so it resists phishing. Add and
+  remove them in **Settings › Security** (current password required); the sign-in page
+  offers them directly in the username field. Verified by the server without any new
+  dependency (ES256, EdDSA, RS256; challenge, origin, flags, signature and counter
+  checked). Available when `PUBLIC_URL` is set.
+
+### Changed
+
+- Resetting two-factor authentication (administrator or `disable-2fa` command) also
+  removes the user's passkeys. The user list shows who has passkeys.
+
+### Fixed
+
+- A small monospace font subset was inlined as `data:` in the CSS and blocked by the
+  Content Security Policy: assets are no longer inlined.
+
 ## [1.1.0] - 2026-12-04
 
 ### Added
@@ -57,5 +79,6 @@ First public release: panel for qBittorrent with dashboard, torrents, trackers, 
 in-browser playback, share links, multi-user isolation and quotas, Argon2id, TOTP 2FA,
 audit log, and the WARP and VPN privacy options.
 
+[Unreleased]: https://github.com/ThePharaohOps/nimbus-seedbox/compare/v1.1.0...HEAD
 [1.1.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ThePharaohOps/nimbus-seedbox/tree/2d228d6

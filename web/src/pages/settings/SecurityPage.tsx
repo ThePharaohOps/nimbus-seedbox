@@ -1,7 +1,21 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, KeyRound, Laptop, LogOut, RefreshCw, ShieldCheck, ShieldOff, Smartphone } from 'lucide-react';
+import {
+  Cloud,
+  Download,
+  Fingerprint,
+  KeyRound,
+  Laptop,
+  LogOut,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  ShieldOff,
+  Smartphone,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button.tsx';
+import { useConfirm } from '../../components/ui/confirm.tsx';
 import { CopyButton } from '../../components/ui/copy.tsx';
 import { Badge, Banner, Skeleton, Spinner } from '../../components/ui/feedback.tsx';
 import { Checkbox, Field, Input, PasswordInput } from '../../components/ui/form.tsx';
@@ -13,6 +27,8 @@ import { describeUserAgent, formatDate, relativeTime } from '../../lib/format.ts
 import { defineMessages, getLocale, messagesFor, useMessages } from '../../lib/i18n.tsx';
 import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useMe, useMeta } from '../../lib/queries.ts';
+import type { Passkey } from '../../lib/types.ts';
+import { createPasskey, passkeyErrorMessage, passkeysSupported } from '../../lib/webauthn.ts';
 
 const messages = defineMessages({
   fr: {
@@ -71,6 +87,30 @@ const messages = defineMessages({
     newCodes: 'Nouveaux codes de secours',
     newCodesText: 'Conservez-les en lieu sûr : ils ne seront plus affichés.',
     done: 'Terminé',
+    passkeys: 'Passkeys',
+    passkeysText:
+      'Connectez-vous d’un geste (empreinte, visage ou code de l’appareil), sans mot de passe ni code 2FA. Une passkey ne fonctionne que sur l’adresse du panneau : elle résiste à l’hameçonnage.',
+    addPasskey: 'Ajouter une passkey',
+    addPasskeyText:
+      'Confirmez votre mot de passe, puis suivez les instructions de votre appareil : Face ID, Touch ID, Windows Hello, téléphone ou clé de sécurité.',
+    passkeyName: 'Nom',
+    passkeyNameHint: 'Pour la reconnaître dans la liste.',
+    create: 'Créer la passkey',
+    passkeyAdded: 'Passkey ajoutée',
+    passkeyAddedText: 'Vous pourrez l’utiliser à la prochaine connexion.',
+    passkeysUnavailable:
+      'Les passkeys sont désactivées : l’administrateur doit définir PUBLIC_URL (adresse HTTPS du panneau).',
+    passkeysUnsupported: 'Ce navigateur ne prend pas en charge les passkeys, ou la page n’est pas servie en HTTPS.',
+    noPasskeys: 'Aucune passkey pour le moment.',
+    synced: 'Synchronisée',
+    syncedHint: 'Sauvegardée dans un trousseau (iCloud, Google, gestionnaire de mots de passe)',
+    addedOn: (date: string) => `Ajoutée le ${date}`,
+    usedWhen: (when: string) => `utilisée ${when}`,
+    neverUsed: 'jamais utilisée',
+    remove: 'Supprimer',
+    removeTitle: (name: string) => `Supprimer la passkey « ${name} » ?`,
+    removeText: 'Elle ne permettra plus de se connecter. Pensez à la retirer aussi de l’appareil.',
+    passkeyRemoved: 'Passkey supprimée',
   },
   en: {
     codesFileTitle: (app: string) => `${app} recovery codes`,
@@ -126,6 +166,29 @@ const messages = defineMessages({
     newCodes: 'New recovery codes',
     newCodesText: 'Store them in a safe place: they will not be shown again.',
     done: 'Done',
+    passkeys: 'Passkeys',
+    passkeysText:
+      'Sign in with a gesture (fingerprint, face or device PIN), with no password or 2FA code. A passkey only works on the panel’s address, so it resists phishing.',
+    addPasskey: 'Add a passkey',
+    addPasskeyText:
+      'Confirm your password, then follow your device’s prompts: Face ID, Touch ID, Windows Hello, phone or security key.',
+    passkeyName: 'Name',
+    passkeyNameHint: 'To recognise it in the list.',
+    create: 'Create passkey',
+    passkeyAdded: 'Passkey added',
+    passkeyAddedText: 'You can use it next time you sign in.',
+    passkeysUnavailable: 'Passkeys are disabled: the administrator must set PUBLIC_URL (the panel’s HTTPS address).',
+    passkeysUnsupported: 'This browser does not support passkeys, or the page is not served over HTTPS.',
+    noPasskeys: 'No passkeys yet.',
+    synced: 'Synced',
+    syncedHint: 'Backed up to a keychain (iCloud, Google, password manager)',
+    addedOn: (date: string) => `Added on ${date}`,
+    usedWhen: (when: string) => `used ${when}`,
+    neverUsed: 'never used',
+    remove: 'Remove',
+    removeTitle: (name: string) => `Remove the passkey “${name}”?`,
+    removeText: 'It will no longer let you sign in. Remember to remove it from the device too.',
+    passkeyRemoved: 'Passkey removed',
   },
 });
 
@@ -378,6 +441,187 @@ function PasswordPrompt({
   );
 }
 
+function AddPasskey({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useMessages(messages);
+  const c = useMessages(commonMessages);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const ua = describeUserAgent(navigator.userAgent);
+    setName(ua.os ? `${ua.browser} ${t.on(ua.os)}` : ua.browser);
+    setPassword('');
+    setError(null);
+  }, [open]);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const options = await api.passkeyOptions(password);
+      const credential = await createPasskey(options);
+      await api.addPasskey(options.challenge, name.trim(), credential);
+      toast.success(t.passkeyAdded, t.passkeyAddedText);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.passkeys });
+      onClose();
+    } catch (err) {
+      setError(passkeyErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ready = name.trim().length > 0 && password.length > 0;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      locked={busy}
+      width="sm"
+      icon={<Fingerprint />}
+      title={t.addPasskey}
+      description={t.addPasskeyText}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {c.cancel}
+          </Button>
+          <Button variant="primary" onClick={submit} loading={busy} disabled={!ready}>
+            {t.create}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {error && <Banner tone="critical">{error}</Banner>}
+        <Field label={t.passkeyName} hint={t.passkeyNameHint}>
+          {(id, describedBy) => (
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              value={name}
+              maxLength={64}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t.password}>
+          {(id) => (
+            <PasswordInput
+              id={id}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && ready && void submit()}
+              autoComplete="current-password"
+              autoFocus
+            />
+          )}
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+function PasskeysPanel() {
+  const t = useMessages(messages);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const { data: meta } = useMeta();
+  const available = meta?.passkeys ?? false;
+  const supported = passkeysSupported();
+  const { data, isLoading } = useQuery({ queryKey: queryKeys.passkeys, queryFn: api.passkeys, enabled: available });
+  const [adding, setAdding] = useState(false);
+
+  const remove = async (passkey: Passkey) => {
+    const { confirmed } = await confirm({
+      title: t.removeTitle(passkey.name),
+      message: t.removeText,
+      confirmLabel: t.remove,
+      danger: true,
+    });
+    if (!confirmed) return;
+    try {
+      await api.removePasskey(passkey.id);
+      toast.success(t.passkeyRemoved);
+    } catch (error) {
+      toast.error(t.actionFailed, error instanceof ApiError ? error.message : undefined);
+    }
+    void queryClient.invalidateQueries({ queryKey: queryKeys.passkeys });
+  };
+
+  const notice = !available ? t.passkeysUnavailable : !supported ? t.passkeysUnsupported : null;
+  return (
+    <Panel
+      title={t.passkeys}
+      description={t.passkeysText}
+      padded={false}
+      action={
+        !notice && (
+          <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
+            {t.addPasskey}
+          </Button>
+        )
+      }
+    >
+      {notice && (
+        <div className="px-5 pb-5 sm:px-6">
+          <Banner tone="info">{notice}</Banner>
+        </div>
+      )}
+      {available &&
+        (isLoading ? (
+          <div className="px-5 pb-5 sm:px-6">
+            <Skeleton className="h-14" />
+          </div>
+        ) : data?.passkeys.length ? (
+          <ul className="divide-y divide-line border-t border-line">
+            {data.passkeys.map((passkey) => (
+              <li key={passkey.id} className="flex items-center gap-4 px-5 py-3.5 sm:px-6">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2 ring-1 ring-line">
+                  <Fingerprint className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+                    <span className="min-w-0 truncate">{passkey.name}</span>
+                    {passkey.backedUp && (
+                      <span title={t.syncedHint}>
+                        <Badge tone="brand" icon={<Cloud className="size-3" />}>
+                          {t.synced}
+                        </Badge>
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs text-ink-3">
+                    {t.addedOn(formatDate(passkey.createdAt))} ·{' '}
+                    {passkey.lastUsedAt ? t.usedWhen(relativeTime(passkey.lastUsedAt)) : t.neverUsed}
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-critical-ink hover:bg-critical/10 hover:text-critical-ink"
+                  icon={<Trash2 className="size-4" />}
+                  onClick={() => void remove(passkey)}
+                >
+                  {t.remove}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !notice && <p className="border-t border-line px-5 py-4 text-sm text-ink-3 sm:px-6">{t.noPasskeys}</p>
+        ))}
+      <AddPasskey open={adding} onClose={() => setAdding(false)} />
+    </Panel>
+  );
+}
+
 function SessionsPanel() {
   const t = useMessages(messages);
   const queryClient = useQueryClient();
@@ -511,6 +755,8 @@ export function SecurityPage() {
           </div>
         )}
       </Panel>
+
+      <PasskeysPanel />
 
       <SessionsPanel />
 

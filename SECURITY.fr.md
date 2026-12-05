@@ -47,6 +47,19 @@ administrateur malveillant (il a, par conception, accès à tout).
   factice) : pas d'énumération des comptes.
 - **Double authentification TOTP** (RFC 6238), tolérance de ±30 s, **anti-rejeu** (un
   code déjà utilisé est refusé), 10 codes de secours à usage unique stockés hachés.
+- **Passkeys (WebAuthn)**, vérifiées par le serveur lui-même, sans bibliothèque tierce :
+  ES256, EdDSA et RS256, passkeys découvrables, attestation non demandée. La vérification
+  de l'utilisateur (biométrie ou code de l'appareil) est exigée à la création et à chaque
+  connexion : une passkey vaut donc à elle seule deux facteurs et remplace le mot de passe
+  comme le code 2FA. Le serveur vérifie le défi (aléatoire, à usage unique, valable
+  5 minutes pour créer une passkey et 10 minutes pour se connecter), l'origine
+  (`PUBLIC_URL` : un site d'hameçonnage ne peut pas s'en servir), l'empreinte du RP ID, les
+  indicateurs de présence et de vérification, et la signature. Un compteur de signatures
+  qui ne progresse pas est refusé (authentificateur cloné). Ajouter une passkey exige le
+  mot de passe actuel, seule la clé publique est enregistrée, et chaque utilisateur en a
+  20 au plus. Les passkeys sont désactivées tant que `PUBLIC_URL` n'est pas défini.
+  Réinitialiser la 2FA (administrateur ou CLI) retire aussi les passkeys de l'utilisateur,
+  et les connexions par passkey refusées comptent dans la limite par IP.
 - Limitation des tentatives : 10 échecs par IP en 15 minutes et 20 échecs par compte en
   une heure entraînent un blocage de 15 minutes. Chaque défi 2FA accepte 5 essais au plus
   et expire après 5 minutes. Un limiteur global s'y ajoute (20 requêtes par minute sur les

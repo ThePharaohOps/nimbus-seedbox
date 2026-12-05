@@ -85,6 +85,25 @@ const MIGRATIONS: readonly string[] = [
     updated_at INTEGER NOT NULL
   );
   `,
+  // v3 : passkeys (WebAuthn). webauthn_id : identifiant opaque de l'utilisateur auprès des
+  // authentificateurs (ne révèle ni son nom ni son numéro).
+  `
+  ALTER TABLE users ADD COLUMN webauthn_id TEXT;
+  CREATE TABLE passkeys (
+    id           TEXT PRIMARY KEY,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name         TEXT    NOT NULL,
+    public_key   TEXT    NOT NULL,
+    alg          INTEGER NOT NULL,
+    sign_count   INTEGER NOT NULL DEFAULT 0,
+    transports   TEXT    NOT NULL DEFAULT '[]',
+    aaguid       TEXT,
+    backed_up    INTEGER NOT NULL DEFAULT 0,
+    created_at   INTEGER NOT NULL,
+    last_used_at INTEGER
+  );
+  CREATE INDEX passkeys_user ON passkeys(user_id);
+  `,
 ];
 
 function migrate(db: DatabaseSync): void {

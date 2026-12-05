@@ -73,6 +73,8 @@ export async function metaRoutes(app: FastifyInstance, ctx: AppContext): Promise
     name: ctx.config.appName,
     version: ctx.config.version,
     sharesEnabled: ctx.config.sharesEnabled,
+    // Les passkeys sont liées à l'adresse publique du panneau.
+    passkeys: ctx.config.publicOrigin !== null,
   }));
 
   /** Sonde de santé (Docker). Ne divulgue aucune information sensible. */

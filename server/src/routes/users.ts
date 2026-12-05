@@ -40,7 +40,11 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext): Promise
     return { torrents: torrents.length, bytes: torrents.reduce((sum, t) => sum + (t.size ?? 0), 0) };
   }
 
-  const view = (user: UserRow) => ({ ...toPublicUser(user), usage: usageOf(user) });
+  const view = (user: UserRow) => ({
+    ...toPublicUser(user),
+    usage: usageOf(user),
+    passkeys: ctx.passkeys.count(user.id),
+  });
 
   app.get('/', async () => ({ users: users.list().map(view) }));
 
@@ -105,7 +109,11 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext): Promise
           : {}),
         ...(body.resetTwoFactor ? { totp_secret: null, totp_pending_secret: null, totp_last_step: 0 } : {}),
       });
-      if (body.resetTwoFactor) users.replaceRecoveryCodes(user.id, []);
+      // Réinitialiser la double authentification retire aussi les passkeys (appareil perdu).
+      if (body.resetTwoFactor) {
+        users.replaceRecoveryCodes(user.id, []);
+        ctx.passkeys.deleteAll(user.id);
+      }
     });
     if (body.role !== undefined && body.role !== user.role) changes.push('role');
     if (body.disabled !== undefined && Boolean(user.disabled) !== body.disabled)

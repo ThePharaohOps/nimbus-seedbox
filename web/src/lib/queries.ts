@@ -12,6 +12,7 @@ export const queryKeys = {
   shares: ['shares'] as const,
   users: ['users'] as const,
   sessions: ['sessions'] as const,
+  passkeys: ['passkeys'] as const,
   settings: ['settings', 'torrent'] as const,
   notifications: ['settings', 'notifications'] as const,
   rss: ['rss'] as const,

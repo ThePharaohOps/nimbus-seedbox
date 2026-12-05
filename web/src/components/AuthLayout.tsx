@@ -15,7 +15,7 @@ const messages = defineMessages({
     features: [
       {
         title: 'Sécurité de bout en bout',
-        text: 'Argon2id, double authentification, sessions révocables et journal d’audit.',
+        text: 'Argon2id, passkeys, double authentification, sessions révocables et journal d’audit.',
       },
       {
         title: 'Débits en temps réel',
@@ -35,7 +35,7 @@ const messages = defineMessages({
     features: [
       {
         title: 'End-to-end security',
-        text: 'Argon2id, two-factor authentication, revocable sessions and an audit log.',
+        text: 'Argon2id, passkeys, two-factor authentication, revocable sessions and an audit log.',
       },
       {
         title: 'Real-time transfer rates',

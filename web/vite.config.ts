@@ -17,5 +17,8 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     chunkSizeWarningLimit: 900,
+    // Aucun fichier en ligne (data:) : la CSP du serveur n'autorise que 'self' pour les
+    // polices et images, une petite police intégrée en base64 serait bloquée.
+    assetsInlineLimit: 0,
   },
 });

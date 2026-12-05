@@ -22,7 +22,7 @@ Usage : node server/dist/cli.js <commande> [options]
   list-users                       Liste les comptes
   create-user <nom> [--admin]      Crée un compte (mot de passe aléatoire affiché)
   reset-password <nom>             Génère un nouveau mot de passe et déconnecte le compte
-  disable-2fa <nom>                Désactive la double authentification d'un compte
+  disable-2fa <nom>                Désactive la double authentification et les passkeys d'un compte
   enable-user <nom>                Réactive un compte désactivé
   delete-user <nom>                Supprime un compte sans fichiers (sinon : interface web)
   qbt-init                         Prépare qBittorrent.conf (utilisé par docker compose)
@@ -150,13 +150,14 @@ async function main(): Promise<void> {
       const user = requireUser();
       ctx.users.update(user.id, { totp_secret: null, totp_pending_secret: null, totp_last_step: 0 });
       ctx.users.replaceRecoveryCodes(user.id, []);
+      ctx.passkeys.deleteAll(user.id);
       ctx.audit.record({
         action: 'user.updated',
         username: 'cli',
         target: user.username,
         details: { changes: ['2fa_reset'] },
       });
-      console.log(`✔ Double authentification désactivée pour « ${user.username} »`);
+      console.log(`✔ Double authentification et passkeys désactivées pour « ${user.username} »`);
       break;
     }
     case 'enable-user': {
