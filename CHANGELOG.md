@@ -3,7 +3,7 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-05
 
 ### Added
 
@@ -19,6 +19,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 - Resetting two-factor authentication (administrator or `disable-2fa` command) also
   removes the user's passkeys. The user list shows who has passkeys.
+- The database is migrated automatically on startup (new `passkeys` table): follow the
+  usual update procedure in the README, nothing else to do.
 
 ### Fixed
 
@@ -79,6 +81,6 @@ First public release: panel for qBittorrent with dashboard, torrents, trackers, 
 in-browser playback, share links, multi-user isolation and quotas, Argon2id, TOTP 2FA,
 audit log, and the WARP and VPN privacy options.
 
-[Unreleased]: https://github.com/ThePharaohOps/nimbus-seedbox/compare/v1.1.0...HEAD
+[1.2.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.2.0
 [1.1.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ThePharaohOps/nimbus-seedbox/tree/2d228d6

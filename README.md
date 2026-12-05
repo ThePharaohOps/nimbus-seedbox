@@ -289,7 +289,7 @@ All variables live in `.env` (commented template: `.env.example`).
 |---|---|---|
 | `PUBLIC_URL` | — | Exact public URL (CSRF, `Secure` cookies, share links, passkeys) |
 | `APP_NAME` | `Nimbus` | Displayed name (white label) |
-| `NIMBUS_VERSION` | `latest` | Version of the published images (e.g. `1.1.0` to pin it) |
+| `NIMBUS_VERSION` | `latest` | Version of the published images (e.g. `1.2.0` to pin it) |
 | `PANEL_BIND` / `PANEL_PORT` | `127.0.0.1` / `8080` | Panel listening address on the host |
 | `APP_SECRET` | generated | Master key: encrypts 2FA secrets and share tokens |
 | `QBT_USERNAME` / `QBT_PASSWORD` | `nimbus` / generated | Internal panel → qBittorrent account |
