@@ -114,6 +114,8 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext): Promise
     if (body.resetTwoFactor) changes.push('2fa_reset');
     // Toute modification sensible déconnecte l'utilisateur concerné.
     if (passwordHash || disabling || demoting || body.resetTwoFactor) sessions.revokeAllForUser(user.id);
+    // Un compte désactivé ne doit plus rien télécharger : ses règles RSS sont coupées.
+    if (disabling) await ctx.rss.disableRules(user.username).catch(() => undefined);
     audit.record({
       action: 'user.updated',
       userId: actor.id,

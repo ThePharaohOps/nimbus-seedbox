@@ -118,10 +118,27 @@ administrateur malveillant (il a, par conception, accès à tout).
   qBittorrent, et leur URL porte l'ancre `#nimbus-<utilisateur>` (jamais envoyée au site).
   Une règle ne peut viser que les flux de son propriétaire et télécharge dans sa catégorie
   et son dossier, exactement comme un ajout manuel.
-- **Adresses publiques uniquement** : l'URL d'un flux et le lien d'un article téléchargé à
-  la main doivent être en http(s) vers un hôte public (même contrôle que les trackers).
-- **Quota** : les règles automatiques d'un utilisateur qui a atteint son quota sont
-  désactivées chaque minute, et ne peuvent pas être réactivées tant qu'il le dépasse.
+- **Téléchargements faits par le panneau, jamais par le téléchargeur automatique de
+  qBittorrent**, qui suivrait le lien d'un article sans contrôle. qBittorrent lit les flux et
+  calcule les correspondances ; le panneau vérifie chaque lien (manuel ou automatique) avant
+  de l'ajouter : liens magnet et trackers publics, et lien `.torrent` résolu uniquement en
+  adresses publiques, la réponse DNS étant vérifiée au moment de la connexion (pas de
+  changement d'adresse possible, des noms comme `127.0.0.1.nip.io` sont refusés) et chaque
+  redirection revalidée. Sans WARP, le panneau télécharge lui-même le fichier (10 Mo au
+  plus) ; avec WARP, qBittorrent le télécharge par le tunnel, pour que l'IP du serveur reste
+  masquée.
+- **Pare-feu WARP** : qBittorrent ne peut ouvrir aucune connexion vers les réseaux Docker
+  (panneau, passerelle de l'hôte), seulement répondre au panneau. Même une redirection ne
+  peut pas atteindre le réseau interne.
+- Risque résiduel, modes direct et VPN : les flux sont lus par qBittorrent, qui suit les
+  redirections. Un flux malveillant pourrait lui faire envoyer une requête GET « à l'aveugle »
+  vers une adresse interne (la réponse n'est affichée que si c'est un flux RSS valide). L'URL
+  du flux elle-même doit se résoudre en adresses publiques. L'option WARP écarte
+  complètement ce risque.
+- **Quota et comptes désactivés** : les règles automatiques d'un utilisateur qui a atteint
+  son quota sont désactivées (et ne peuvent pas être réactivées tant qu'il le dépasse) ;
+  désactiver un compte désactive ses règles, et rien n'est téléchargé pour un compte
+  désactivé.
 - Les expressions régulières sont validées avant d'être transmises à qBittorrent. La
   suppression d'un compte supprime ses flux et ses règles.
 

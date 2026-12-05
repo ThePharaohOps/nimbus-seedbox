@@ -37,6 +37,8 @@ export class TorrentSync {
   #log: FastifyBaseLogger | null = null;
   #onConnect: (() => Promise<void>) | null = null;
   readonly #completedListeners = new Set<(torrent: QbtTorrent) => void>();
+  /** Torrents déjà terminés : une vérification (recheck) ne les signale pas une seconde fois. */
+  readonly #complete = new Set<string>();
 
   constructor(client: QBittorrentClient, options: { intervalMs: number }) {
     this.#client = client;
@@ -120,6 +122,7 @@ export class TorrentSync {
     if (data.full_update) {
       this.torrents.clear();
       this.categories.clear();
+      this.#complete.clear();
       this.server = {};
     }
     const completed: QbtTorrent[] = [];
@@ -127,9 +130,15 @@ export class TorrentSync {
       const previous = this.torrents.get(hash);
       const next = { ...previous, ...partial, hash } as QbtTorrent;
       this.torrents.set(hash, next);
-      if (!data.full_update && previous && previous.progress < 1 && next.progress >= 1) completed.push(next);
+      if (next.progress >= 1 && !this.#complete.has(hash)) {
+        this.#complete.add(hash);
+        if (!data.full_update && previous) completed.push(next);
+      }
     }
-    for (const hash of data.torrents_removed ?? []) this.torrents.delete(hash);
+    for (const hash of data.torrents_removed ?? []) {
+      this.torrents.delete(hash);
+      this.#complete.delete(hash);
+    }
     for (const [name, partial] of Object.entries(data.categories ?? {})) {
       const previous = this.categories.get(name);
       this.categories.set(name, { savePath: '', ...previous, ...partial, name });

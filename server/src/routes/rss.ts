@@ -1,11 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
-import { HttpError, badRequest, parse } from '../errors.ts';
-import { publicHttpUrlError } from '../lib/trackers.ts';
+import { HttpError, parse } from '../errors.ts';
 import { currentUser, requireUser } from '../plugins/auth.ts';
 import { NAME_RE } from '../services/rss.ts';
-import { addTorrentsForUser, assertMagnet, quotaReached, userTarget } from '../services/torrent-add.ts';
+import { addTorrentFromUrl, quotaReached } from '../services/torrent-add.ts';
 
 const Name = z.string().trim().regex(NAME_RE, 'Nom invalide (1 à 64 caractères)');
 const NameParams = z.object({ name: Name });
@@ -19,6 +18,8 @@ const RuleBody = z.object({
   smartFilter: z.boolean(),
   feeds: z.array(Name).max(100),
   addPaused: z.boolean(),
+  /** Création : refusée si une règle porte déjà ce nom (pas d'écrasement silencieux). */
+  create: z.boolean().default(false),
 });
 const DownloadBody = z.object({ feed: Name, articleId: z.string().min(1).max(4096) });
 
@@ -65,6 +66,7 @@ export async function rssRoutes(app: FastifyInstance, ctx: AppContext): Promise<
     const user = currentUser(request);
     const { name } = parse(NameParams, request.params);
     await rss.refreshFeed(user.username, name);
+    ctx.rssAuto.trigger();
     return { ok: true };
   });
 
@@ -79,7 +81,9 @@ export async function rssRoutes(app: FastifyInstance, ctx: AppContext): Promise<
         'QUOTA_EXCEEDED',
       );
     }
-    await rss.saveRule(user.username, name, body, await userTarget(ctx, user.username));
+    const { create, ...input } = body;
+    await rss.saveRule(user.username, name, input, create);
+    if (input.enabled) ctx.rssAuto.trigger();
     audit.record({
       action: 'rss.rule_saved',
       userId: user.id,
@@ -116,17 +120,8 @@ export async function rssRoutes(app: FastifyInstance, ctx: AppContext): Promise<
     const user = currentUser(request);
     const body = parse(DownloadBody, request.body);
     const url = await rss.articleUrl(user.username, body.feed, body.articleId);
-    if (url.toLowerCase().startsWith('magnet:')) {
-      assertMagnet(url);
-    } else {
-      const error = publicHttpUrlError(url);
-      if (error) throw badRequest(`Lien de l’article refusé : ${error}`, 'INVALID_URL');
-    }
-    return addTorrentsForUser(
-      ctx,
-      user,
-      { urls: [url], files: [], stopped: false, sequential: false },
-      { ip: request.ip, source: 'rss' },
-    );
+    const result = await addTorrentFromUrl(ctx, user, url, { stopped: false }, { ip: request.ip, source: 'rss' });
+    await rss.markRead(user.username, body.feed, body.articleId);
+    return result;
   });
 }

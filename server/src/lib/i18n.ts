@@ -135,6 +135,12 @@ const EXACT: Record<string, string> = {
   'Quota de stockage atteint : libérez de l’espace avant d’activer une règle':
     'Storage quota reached: free up space before enabling a rule',
   'seules les adresses http(s) sont acceptées': 'only http(s) addresses are accepted',
+  'Une règle porte déjà ce nom': 'A rule with this name already exists',
+  'nom d’hôte introuvable': 'host name not found',
+  'délai dépassé': 'timed out',
+  'fichier trop volumineux': 'file too large',
+  'ce n’est pas un fichier .torrent': 'not a .torrent file',
+  'trop de redirections': 'too many redirects',
   // qBittorrent
   'qBittorrent a temporairement banni le panneau après trop d’échecs d’authentification':
     'qBittorrent temporarily banned the panel after too many authentication failures',
@@ -163,7 +169,11 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => string][] = [
   [/^Envoi impossible : (.+)$/s, (m) => `Sending failed: ${m[1]}`],
   [/^Flux refusé : (.+)$/s, (m) => `Feed refused: ${translate(m[1]!, 'en')}`],
   [/^Flux introuvable : (.+)$/s, (m) => `Feed not found: ${m[1]}`],
-  [/^Lien de l’article refusé : (.+)$/s, (m) => `Article link refused: ${translate(m[1]!, 'en')}`],
+  [/^Lien refusé : (.+)$/s, (m) => `Link refused: ${translate(m[1]!, 'en')}`],
+  [
+    /^Téléchargement du fichier \.torrent impossible : (.+)$/s,
+    (m) => `Could not download the .torrent file: ${translate(m[1]!, 'en')}`,
+  ],
   [/^qBittorrent injoignable \((.*)\)$/s, (m) => `qBittorrent unreachable (${m[1]})`],
   [/^qBittorrent : (.+)$/s, (m) => `qBittorrent: ${translate(m[1]!, 'en')}`],
   // Erreur de validation : « message (champ) ».

@@ -7,6 +7,7 @@ import { ChallengeStore } from './services/challenges.ts';
 import { FileService } from './services/files.ts';
 import { NotificationService } from './services/notifications.ts';
 import { PrivacyService } from './services/privacy.ts';
+import { RssAutoDownloader } from './services/rss-downloader.ts';
 import { RssService } from './services/rss.ts';
 import { QBittorrentClient } from './services/qbittorrent.ts';
 import { SessionService } from './services/sessions.ts';
@@ -28,6 +29,7 @@ export interface AppContext {
   privacy: PrivacyService;
   notifications: NotificationService;
   rss: RssService;
+  rssAuto: RssAutoDownloader;
   limits: { ip: AttemptLimiter; user: AttemptLimiter };
   challenges: ChallengeStore;
 }
@@ -49,6 +51,7 @@ export function createContext(config: Config, db: Database): AppContext {
     privacy: new PrivacyService(config.privacy),
     notifications: new NotificationService(db, box, config.appName),
     rss: new RssService(qbt),
+    rssAuto: new RssAutoDownloader(),
     limits: {
       // 10 échecs / 15 min par IP, 20 échecs / heure par compte → blocage 15 min.
       ip: new AttemptLimiter({ max: 10, windowMs: 15 * 60_000, blockMs: 15 * 60_000 }),

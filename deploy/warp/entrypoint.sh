@@ -33,7 +33,10 @@ table inet nimbus_killswitch {
     # Le démon WARP (root) doit joindre Cloudflare hors tunnel pour établir le tunnel.
     # qBittorrent tourne en uid 1000 : il n'a donc AUCUNE sortie hors tunnel.
     meta skuid 0 accept
-    ip daddr { $LOCAL_NETS } accept
+    # Réponses de la WebUI au panneau. qBittorrent n'ouvre jamais lui-même de connexion vers
+    # les réseaux Docker (panneau, passerelle de l'hôte) : un lien malveillant (flux RSS,
+    # redirection) ne peut pas lui faire contacter le réseau interne.
+    ct state established,related accept
   }
   chain input {
     type filter hook input priority filter; policy drop;

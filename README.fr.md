@@ -404,7 +404,7 @@ npm run dev                           # API sur :8080, interface sur http://loca
 | Commande | Effet |
 |---|---|
 | `npm run dev` | API (rechargement à chaud, TypeScript exécuté nativement par Node) et interface (Vite) |
-| `npm test` | 125 tests : vecteurs RFC 6238, Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
+| `npm test` | 130 tests : vecteurs RFC 6238, Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
 | `npm run typecheck` | Vérification TypeScript stricte du serveur et de l'interface |
 | `npm run format:check` | Vérification du formatage (Prettier) |
 | `npm run build` | Build de production (interface + serveur) |

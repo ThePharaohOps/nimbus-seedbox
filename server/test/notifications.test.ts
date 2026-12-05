@@ -65,6 +65,9 @@ describe('notifications : réglages', () => {
     notifications.save(notifications.resolve(input({ channel: 'ntfy', url: `${base}/sujet`, token: 'tk_123' }), 'fr'));
     const kept = notifications.resolve(input({ channel: 'ntfy', url: '', token: undefined }), 'fr');
     expect(kept).toMatchObject({ url: `${base}/sujet`, token: 'tk_123' });
+    // Un autre serveur ntfy ne reçoit pas le jeton de l'ancien ; une chaîne vide l'efface.
+    expect(notifications.resolve(input({ channel: 'ntfy', url: 'https://ntfy.sh/sujet' }), 'fr').token).toBe('');
+    expect(notifications.resolve(input({ channel: 'ntfy', url: '', token: '' }), 'fr').token).toBe('');
     // Changer de canal ne réutilise pas les secrets de l'ancien.
     expect(() => notifications.resolve(input({ channel: 'discord', url: '' }), 'fr')).toThrow();
   });
@@ -158,6 +161,11 @@ describe('synchronisation : fin de téléchargement', () => {
     await sync.refresh();
     await sync.refresh();
     expect(done).toEqual([]);
+    await sync.refresh();
+    expect(done).toEqual(['Sintel']);
+    // Une vérification (recheck) fait redescendre puis remonter la progression : pas de second message.
+    states.push({ rid: 4, torrents: { b: { progress: 0.2 } } }, { rid: 5, torrents: { b: { progress: 1 } } });
+    await sync.refresh();
     await sync.refresh();
     expect(done).toEqual(['Sintel']);
   });

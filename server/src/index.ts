@@ -4,7 +4,6 @@ import { bootstrap, onQbittorrentConnected, runMaintenance } from './bootstrap.t
 import { loadConfig } from './config.ts';
 import { createContext } from './context.ts';
 import { openDatabase } from './db.ts';
-import { usedBytes } from './services/torrent-add.ts';
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -21,20 +20,16 @@ async function main(): Promise<void> {
   ctx.sync.start(log, () => onQbittorrentConnected(ctx, log));
   ctx.sync.onTorrentCompleted((torrent) => ctx.notifications.torrentCompleted(torrent.name));
   ctx.notifications.startMonitoring(log, {
-    // true/false : tunnel WARP actif ou coupé ; null : rien à surveiller ou pas encore d'état.
+    // true/false : tunnel WARP actif ou coupé ; null : rien à surveiller, ou état inconnu
+    // (fichier d'état absent ou périmé : on ne sait pas si le tunnel est coupé).
     tunnel: async () => {
       const status = await ctx.privacy.status();
-      if (status.mode !== 'warp' || (status.state === 'unknown' && status.checkedAt === null)) return null;
+      if (status.mode !== 'warp' || status.state === 'unknown') return null;
       return status.state === 'protected';
     },
     disk: () => ctx.files.disk(),
   });
-  const stopQuotaGuard = ctx.rss.startQuotaGuard(log, () =>
-    ctx.users
-      .list()
-      .filter((u) => u.quota_bytes !== null && !u.disabled && usedBytes(ctx, u.username) >= u.quota_bytes)
-      .map((u) => u.username),
-  );
+  ctx.rssAuto.start(ctx, log);
 
   await app.listen({ host: config.host, port: config.port });
   log.info({ version: config.version, env: config.env, publicUrl: config.publicOrigin }, `${config.appName} est prêt`);
@@ -48,7 +43,7 @@ async function main(): Promise<void> {
     force.unref();
     ctx.sync.stop();
     ctx.notifications.stop();
-    stopQuotaGuard();
+    ctx.rssAuto.stop();
     clearInterval(maintenance);
     try {
       await app.close();

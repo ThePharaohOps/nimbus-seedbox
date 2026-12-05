@@ -155,6 +155,8 @@ export interface QbtRssRule {
   smartFilter: boolean;
   affectedFeeds: string[];
   lastMatch?: string;
+  ignoreDays?: number;
+  previouslyMatchedEpisodes?: string[];
   addPaused?: boolean | null;
   assignedCategory?: string;
   savePath?: string;

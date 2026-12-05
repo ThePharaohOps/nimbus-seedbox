@@ -10,8 +10,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **RSS with automatic download.** Follow feeds, download an article in one click, and
   create rules (must / must not contain, regular expressions, smart episode filter, add
   paused) with a preview of the matching articles. Feeds and rules are isolated per user,
-  only public http(s) addresses are accepted, and rules are disabled when their owner
-  reaches their quota.
+  every link is checked by the panel before anything is added (public addresses only,
+  DNS checked at connection time, redirects checked again), and rules are disabled when
+  their owner reaches their quota or their account is disabled.
 - **Notifications** to ntfy, Discord, Telegram or a JSON webhook: download complete,
   WARP tunnel down or restored, low disk space, sign-ins blocked after too many failures.
   Settings are encrypted at rest.
@@ -32,6 +33,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   releases. If a pinned version is no longer available from Cloudflare, the build stops
   with the list of available versions.
 - English README and security document by default, French versions alongside.
+- WARP option: qBittorrent can no longer open connections to the Docker networks (panel,
+  host gateway), only answer the panel.
 
 ### Fixed
 

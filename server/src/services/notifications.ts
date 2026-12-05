@@ -125,6 +125,15 @@ function formatBytes(bytes: number, lang: Lang): string {
   return `${value.toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { maximumFractionDigits: exp === 0 ? 0 : 1 })} ${units[exp]}`;
 }
 
+/** Origine d'une URL (schéma, hôte, port), ou null. */
+function origin(value: string): string | null {
+  try {
+    return value ? new URL(value).origin : null;
+  } catch {
+    return null;
+  }
+}
+
 function httpUrl(value: string): URL {
   let url: URL;
   try {
@@ -227,10 +236,14 @@ export class NotificationService {
   resolve(input: SettingsInput, lang: Lang): NotificationSettings {
     const current = this.#settings;
     const sameChannel = input.channel === current.channel;
+    const url = input.url?.trim() || (sameChannel ? current.url : '');
+    // Le jeton enregistré n'est réutilisé que vers le même serveur : changer l'URL de ntfy
+    // pour un autre hôte ne doit pas lui envoyer le jeton de l'ancien.
+    const sameTarget = sameChannel && origin(url) === origin(current.url);
     const settings: NotificationSettings = {
       channel: input.channel,
-      url: input.url?.trim() || (sameChannel ? current.url : ''),
-      token: input.token === undefined ? (sameChannel ? current.token : '') : input.token.trim(),
+      url,
+      token: input.token === undefined ? (sameTarget ? current.token : '') : input.token.trim(),
       chatId: (input.chatId ?? (sameChannel ? current.chatId : '')).trim(),
       events: { ...input.events },
       diskThreshold: input.diskThreshold,

@@ -117,10 +117,23 @@ administrator (by design, they have access to everything).
   carries a `#nimbus-<user>` fragment (never sent to the site). A rule can only target its
   owner's feeds and downloads into their category and folder, exactly like a manual
   addition.
-- **Public addresses only**: a feed URL and the link of an article downloaded by hand must
-  be http(s) to a public host (same check as trackers).
-- **Quota**: the automatic rules of a user who reached their quota are disabled every
-  minute, and cannot be enabled again while they exceed it.
+- **Downloads made by the panel, never by qBittorrent's auto-downloader**, which would
+  follow an article's link without any check. qBittorrent reads the feeds and computes the
+  matches; the panel checks every link (manual or automatic) before adding it: magnet links
+  and their trackers must be public, and a `.torrent` link must resolve to public addresses
+  only, the DNS answer being checked at connection time (no rebinding, names such as
+  `127.0.0.1.nip.io` are refused) and every redirect checked again. Without WARP the panel
+  downloads the file itself (10 MB max.); with WARP, qBittorrent downloads it through the
+  tunnel so the server's IP stays hidden.
+- **WARP firewall**: qBittorrent cannot open any connection to the Docker networks (panel,
+  host gateway), only answer the panel. Even a redirect cannot reach the internal network.
+- Residual risk, direct and VPN modes: feeds are read by qBittorrent, which follows
+  redirects. A malicious feed could make it send a blind GET request to an internal
+  address (the answer is only shown if it is a valid RSS feed). The feed URL itself must
+  resolve to public addresses. Use the WARP option to rule this out completely.
+- **Quota and disabled accounts**: the automatic rules of a user who reached their quota
+  are disabled (and cannot be enabled again while they exceed it); disabling an account
+  disables its rules, and nothing is downloaded for a disabled account.
 - Regular expressions are validated before being sent to qBittorrent. Deleting an account
   deletes its feeds and rules.
 

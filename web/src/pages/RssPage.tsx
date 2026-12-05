@@ -100,6 +100,8 @@ const messages = defineMessages({
     episodeFilterHint: 'Exemple : 1x01-; pour toute la saison 1 à partir de l’épisode 1.',
     addPaused: 'Ajouter en pause',
     enabled: 'Règle active',
+    enabledText:
+      'Les articles qui correspondent sont ajoutés à vos torrents, y compris ceux déjà présents et non lus. Les flux sont vérifiés toutes les 2 minutes.',
     save: 'Enregistrer',
     matchesTitle: (name: string) => `Articles correspondant à « ${name} »`,
     matchesText: 'Parmi les articles déjà présents dans les flux surveillés.',
@@ -175,6 +177,8 @@ const messages = defineMessages({
     episodeFilterHint: 'Example: 1x01-; for all of season 1 from episode 1.',
     addPaused: 'Add paused',
     enabled: 'Rule enabled',
+    enabledText:
+      'Matching articles are added to your torrents, including unread ones already in the feeds. Feeds are checked every 2 minutes.',
     save: 'Save',
     matchesTitle: (name: string) => `Articles matching “${name}”`,
     matchesText: 'Among the articles already in the watched feeds.',
@@ -423,7 +427,7 @@ export function RssPage() {
         rule={editing}
         feeds={feeds}
         onClose={() => setEditing(null)}
-        onSubmit={(name, input) => run(() => api.saveRssRule(name, input), t.ruleSaved)}
+        onSubmit={(name, input) => run(() => api.saveRssRule(name, input, editing === 'new'), t.ruleSaved)}
       />
       <MatchesDialog name={matchesFor} onClose={() => setMatchesFor(null)} />
     </>
@@ -696,7 +700,12 @@ function RuleDialog({
             description={t.smartFilterText}
           />
           <Switch checked={input.addPaused} onChange={(addPaused) => set({ addPaused })} label={t.addPaused} />
-          <Switch checked={input.enabled} onChange={(enabled) => set({ enabled })} label={t.enabled} />
+          <Switch
+            checked={input.enabled}
+            onChange={(enabled) => set({ enabled })}
+            label={t.enabled}
+            description={t.enabledText}
+          />
         </div>
 
         <Field label={t.episodeFilter} hint={t.episodeFilterHint}>

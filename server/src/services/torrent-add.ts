@@ -1,5 +1,6 @@
 import type { AppContext } from '../context.ts';
 import { HttpError, badRequest } from '../errors.ts';
+import { UnsafeUrlError, assertPublicUrl, fetchTorrentFile } from '../lib/safe-fetch.ts';
 import { magnetSourcesError } from '../lib/trackers.ts';
 import type { AuthUser } from '../plugins/auth.ts';
 import { QbtError } from './qbittorrent.ts';
@@ -59,7 +60,7 @@ export async function addTorrentsForUser(
   ctx: AppContext,
   user: AuthUser,
   input: { urls: string[]; files: { name: string; data: Buffer }[]; stopped: boolean; sequential: boolean },
-  meta: { ip: string; source?: 'rss' },
+  meta: { ip: string | null; source?: 'rss' },
 ): Promise<{ added: number; failed: number }> {
   const count = input.urls.length + input.files.length;
   if (count === 0) throw badRequest('Ajoutez au moins un lien magnet ou un fichier .torrent');
@@ -96,4 +97,43 @@ export async function addTorrentsForUser(
   });
   await ctx.sync.refresh();
   return result;
+}
+
+/**
+ * Ajoute un torrent à partir d'un lien venu d'un flux RSS (lien magnet ou fichier .torrent),
+ * sans jamais laisser qBittorrent contacter le réseau interne :
+ * - lien magnet : format et sources (trackers) vérifiés ;
+ * - .torrent avec l'option WARP : adresse vérifiée (DNS compris), puis téléchargée par
+ *   qBittorrent à travers le tunnel (l'IP du serveur reste masquée) ; le pare-feu du
+ *   conteneur WARP lui interdit d'ouvrir des connexions vers les réseaux locaux ;
+ * - .torrent sinon : téléchargé par le panneau lui-même (adresses publiques uniquement,
+ *   redirections revalidées), puis transmis à qBittorrent sous forme de fichier.
+ */
+export async function addTorrentFromUrl(
+  ctx: AppContext,
+  user: AuthUser,
+  url: string,
+  options: { stopped: boolean },
+  meta: { ip: string | null; source?: 'rss' },
+): Promise<{ added: number; failed: number }> {
+  const input = { urls: [] as string[], files: [] as { name: string; data: Buffer }[], ...options, sequential: false };
+  if (url.toLowerCase().startsWith('magnet:')) {
+    assertMagnet(url);
+    input.urls.push(url);
+  } else {
+    assertQuota(ctx, user); // inutile de télécharger le fichier si l'ajout sera refusé
+    try {
+      if (ctx.config.privacy.mode === 'warp') {
+        await assertPublicUrl(url);
+        input.urls.push(url);
+      } else {
+        input.files.push(await fetchTorrentFile(url));
+      }
+    } catch (error) {
+      const reason = (error as Error).message;
+      if (error instanceof UnsafeUrlError) throw badRequest(`Lien refusé : ${reason}`, 'INVALID_URL');
+      throw new HttpError(502, `Téléchargement du fichier .torrent impossible : ${reason}`, 'FETCH_FAILED');
+    }
+  }
+  return addTorrentsForUser(ctx, user, input, meta);
 }

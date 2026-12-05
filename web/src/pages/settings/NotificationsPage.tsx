@@ -3,7 +3,7 @@ import { Bell, Save, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/ui/button.tsx';
 import { Banner, Skeleton } from '../../components/ui/feedback.tsx';
-import { Field, Input, PasswordInput, Select, Switch } from '../../components/ui/form.tsx';
+import { Checkbox, Field, Input, PasswordInput, Select, Switch } from '../../components/ui/form.tsx';
 import { Panel } from '../../components/ui/panel.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError, api } from '../../lib/api.ts';
@@ -44,6 +44,7 @@ const messages = defineMessages({
     webhookUrlHint: 'Reçoit un POST JSON : { app, title, message, timestamp }.',
     keepSecret: (hint: string) => `Enregistré (${hint}) : laissez vide pour le conserver`,
     keepToken: 'Enregistré : laissez vide pour le conserver',
+    clearToken: 'Supprimer le jeton enregistré',
     events: 'Évènements',
     eventLabels: {
       torrentCompleted: 'Téléchargement terminé',
@@ -85,6 +86,7 @@ const messages = defineMessages({
     webhookUrlHint: 'Receives a JSON POST: { app, title, message, timestamp }.',
     keepSecret: (hint: string) => `Saved (${hint}): leave empty to keep it`,
     keepToken: 'Saved: leave empty to keep it',
+    clearToken: 'Remove the saved token',
     events: 'Events',
     eventLabels: {
       torrentCompleted: 'Download complete',
@@ -112,6 +114,8 @@ interface Draft {
   channel: NotificationChannel | null;
   url: string;
   token: string;
+  /** Effacer le jeton enregistré (ntfy : sujet devenu public). */
+  clearToken: boolean;
   chatId: string;
   events: Record<NotificationEvent, boolean>;
   diskThreshold: string;
@@ -121,6 +125,7 @@ const toDraft = (s: NotificationSettings): Draft => ({
   channel: s.channel,
   url: '',
   token: '',
+  clearToken: false,
   chatId: s.chatId,
   events: { ...s.events },
   diskThreshold: String(s.diskThreshold),
@@ -156,7 +161,7 @@ export function NotificationsPage() {
   const body = (): NotificationInput => ({
     channel: draft.channel,
     url: draft.url.trim() || undefined,
-    token: draft.token.trim() || undefined,
+    token: draft.clearToken ? '' : draft.token.trim() || undefined,
     chatId: draft.chatId.trim() || undefined,
     events: draft.events,
     diskThreshold: Math.min(50, Math.max(1, Math.round(Number(draft.diskThreshold) || 10))),
@@ -198,17 +203,26 @@ export function NotificationsPage() {
     </Field>
   );
 
-  const tokenField = (label: string, hint: string) => (
+  const tokenField = (label: string, hint: string, removable: boolean) => (
     <Field label={label} hint={sameChannel && saved.hasToken ? t.keepToken : hint}>
       {(id, describedBy) => (
-        <PasswordInput
-          id={id}
-          aria-describedby={describedBy}
-          value={draft.token}
-          onChange={(e) => set({ token: e.target.value })}
-          autoComplete="off"
-          className="font-mono text-[13px]"
-        />
+        <div className="space-y-2">
+          <PasswordInput
+            id={id}
+            aria-describedby={describedBy}
+            value={draft.token}
+            onChange={(e) => set({ token: e.target.value, clearToken: false })}
+            disabled={draft.clearToken}
+            autoComplete="off"
+            className="font-mono text-[13px]"
+          />
+          {removable && sameChannel && saved.hasToken && (
+            <label className="flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+              <Checkbox checked={draft.clearToken} onChange={(e) => set({ clearToken: e.target.checked, token: '' })} />
+              {t.clearToken}
+            </label>
+          )}
+        </div>
       )}
     </Field>
   );
@@ -247,14 +261,14 @@ export function NotificationsPage() {
           {draft.channel === 'ntfy' && (
             <>
               {urlField(t.ntfyUrl, t.ntfyUrlHint, 'https://ntfy.sh/…')}
-              {tokenField(t.ntfyToken, t.ntfyTokenHint)}
+              {tokenField(t.ntfyToken, t.ntfyTokenHint, true)}
             </>
           )}
           {draft.channel === 'discord' &&
             urlField(t.discordUrl, t.discordUrlHint, 'https://discord.com/api/webhooks/…')}
           {draft.channel === 'telegram' && (
             <>
-              {tokenField(t.telegramToken, t.telegramTokenHint)}
+              {tokenField(t.telegramToken, t.telegramTokenHint, false)}
               <Field label={t.telegramChat} hint={t.telegramChatHint}>
                 {(id, describedBy) => (
                   <Input
