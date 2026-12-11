@@ -1,5 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Ban, Ellipsis, KeyRound, Pencil, ShieldOff, Trash2, UserPlus, Users, Wand2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Ban,
+  Ellipsis,
+  KeyRound,
+  Pencil,
+  ShieldOff,
+  Trash2,
+  UserPlus,
+  Users,
+  Wand2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Avatar } from '../../components/layout/AppShell.tsx';
 import { PasswordStrength, generatePassword } from '../../components/PasswordFields.tsx';
@@ -13,7 +25,7 @@ import { Modal } from '../../components/ui/modal.tsx';
 import { Panel } from '../../components/ui/panel.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError, api } from '../../lib/api.ts';
-import { formatBytes, formatCount, relativeTime } from '../../lib/format.ts';
+import { formatBytes, formatCount, formatSpeed, relativeTime } from '../../lib/format.ts';
 import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useMe } from '../../lib/queries.ts';
@@ -44,6 +56,9 @@ const messages = defineMessages({
     role: 'Rôle',
     quota: 'Quota (Go)',
     quotaHint: 'Vide = illimité',
+    downloadLimit: 'Réception max. (Ko/s)',
+    uploadLimit: 'Envoi max. (Ko/s)',
+    limitHint: 'Vide = illimité · partagé entre ses torrents',
     disabledAccount: 'Compte désactivé',
     disabledAccountText: 'L’utilisateur est déconnecté et ne peut plus se connecter. Ses données sont conservées.',
     reset2faTitle: (name: string) => `Réinitialiser la 2FA et les passkeys de ${name} ?`,
@@ -100,6 +115,9 @@ const messages = defineMessages({
     role: 'Role',
     quota: 'Quota (GB)',
     quotaHint: 'Empty = unlimited',
+    downloadLimit: 'Max. download (KB/s)',
+    uploadLimit: 'Max. upload (KB/s)',
+    limitHint: 'Empty = unlimited · shared by their torrents',
     disabledAccount: 'Account disabled',
     disabledAccountText: 'The user is signed out and can no longer sign in. Their data is kept.',
     reset2faTitle: (name: string) => `Reset 2FA and passkeys for ${name}?`,
@@ -145,6 +163,16 @@ function inputToQuota(value: string): number | null {
   return value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * GiB) : null;
 }
 
+/** Débits saisis en Ko/s, stockés en octets/s (null : illimité). */
+function limitToInput(bytes: number | null): string {
+  return bytes ? String(Math.round(bytes / 1024)) : '';
+}
+
+function inputToLimit(value: string): number | null {
+  const n = Number(value);
+  return value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n) * 1024 : null;
+}
+
 function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boolean; onClose: () => void }) {
   const t = useMessages(messages);
   const c = useMessages(commonMessages);
@@ -155,6 +183,8 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'admin' | 'user'>('user');
   const [quota, setQuota] = useState('');
+  const [downloadLimit, setDownloadLimit] = useState('');
+  const [uploadLimit, setUploadLimit] = useState('');
   const [disabled, setDisabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,6 +196,8 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
     setPassword(editing ? '' : generatePassword(16));
     setRole(user?.role ?? 'user');
     setQuota(quotaToInput(user?.quotaBytes ?? null));
+    setDownloadLimit(limitToInput(user?.downloadLimit ?? null));
+    setUploadLimit(limitToInput(user?.uploadLimit ?? null));
     setDisabled(user?.disabled ?? false);
     setError(null);
     setCreated(null);
@@ -174,12 +206,17 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
   const submit = async () => {
     setBusy(true);
     setError(null);
+    const limits = {
+      quotaBytes: inputToQuota(quota),
+      downloadLimit: inputToLimit(downloadLimit),
+      uploadLimit: inputToLimit(uploadLimit),
+    };
     try {
       if (editing) {
         await api.updateUser(user.id, {
           role,
           disabled,
-          quotaBytes: inputToQuota(quota),
+          ...limits,
           ...(password ? { password } : {}),
         });
         toast.success(t.updated, password ? t.newTempPassword : undefined);
@@ -190,7 +227,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
           username: username.trim().toLowerCase(),
           password,
           role,
-          quotaBytes: inputToQuota(quota),
+          ...limits,
         });
         setCreated({ username: username.trim().toLowerCase(), password });
       }
@@ -325,6 +362,25 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
               />
             )}
           </Field>
+          {(
+            [
+              [t.downloadLimit, downloadLimit, setDownloadLimit],
+              [t.uploadLimit, uploadLimit, setUploadLimit],
+            ] as const
+          ).map(([label, value, setValue]) => (
+            <Field key={label} label={label} hint={t.limitHint}>
+              {(id, describedBy) => (
+                <Input
+                  id={id}
+                  aria-describedby={describedBy}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))}
+                  inputMode="numeric"
+                  placeholder={c.unlimited}
+                />
+              )}
+            </Field>
+          ))}
         </div>
         {editing && (
           <Switch
@@ -431,6 +487,16 @@ export function UsersPage() {
                         </Badge>
                       )}
                       {user.mustChangePassword && !user.disabled && <Badge tone="warning">{t.temporaryPassword}</Badge>}
+                      {user.downloadLimit !== null && (
+                        <Badge tone="dl" icon={<ArrowDown className="size-3" />}>
+                          {formatSpeed(user.downloadLimit)}
+                        </Badge>
+                      )}
+                      {user.uploadLimit !== null && (
+                        <Badge tone="ul" icon={<ArrowUp className="size-3" />}>
+                          {formatSpeed(user.uploadLimit)}
+                        </Badge>
+                      )}
                     </p>
                     <p className="mt-0.5 text-xs text-ink-3">
                       {user.lastLoginAt ? t.lastLogin(relativeTime(user.lastLoginAt)) : t.neverLoggedIn}

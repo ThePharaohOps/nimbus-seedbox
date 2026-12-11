@@ -8,8 +8,9 @@ import { Panel } from '../../components/ui/panel.tsx';
 import { useToast } from '../../components/ui/toast.tsx';
 import { ApiError, api } from '../../lib/api.ts';
 import { defineMessages, useMessages } from '../../lib/i18n.tsx';
-import { commonMessages } from '../../lib/messages.ts';
-import { queryKeys } from '../../lib/queries.ts';
+import { commonMessages, eventMessages } from '../../lib/messages.ts';
+import { queryKeys, useMe } from '../../lib/queries.ts';
+import { PushDevicePanel } from './PushDevicePanel.tsx';
 import type {
   NotificationChannel,
   NotificationEvent,
@@ -18,12 +19,12 @@ import type {
 } from '../../lib/types.ts';
 
 const CHANNELS: NotificationChannel[] = ['ntfy', 'discord', 'telegram', 'webhook'];
-const EVENTS: NotificationEvent[] = ['torrentCompleted', 'tunnel', 'diskLow', 'loginBlocked'];
+const EVENTS: NotificationEvent[] = ['torrentCompleted', 'tunnel', 'diskLow', 'loginBlocked', 'updates'];
 
 const messages = defineMessages({
   fr: {
-    title: 'Notifications',
-    subtitle: 'Soyez prévenu sur votre téléphone ou votre serveur Discord quand il se passe quelque chose.',
+    title: 'Canal du serveur',
+    subtitle: 'Prévenez l’équipe sur ntfy, Discord, Telegram ou un webhook quand il se passe quelque chose.',
     channel: 'Canal',
     off: 'Désactivées',
     channels: { ntfy: 'ntfy', discord: 'Discord', telegram: 'Telegram', webhook: 'Webhook (JSON)' } as Record<
@@ -46,18 +47,6 @@ const messages = defineMessages({
     keepToken: 'Enregistré : laissez vide pour le conserver',
     clearToken: 'Supprimer le jeton enregistré',
     events: 'Évènements',
-    eventLabels: {
-      torrentCompleted: 'Téléchargement terminé',
-      tunnel: 'Tunnel WARP coupé ou rétabli',
-      diskLow: 'Espace disque faible',
-      loginBlocked: 'Connexions bloquées après trop d’échecs',
-    } as Record<NotificationEvent, string>,
-    eventHints: {
-      torrentCompleted: 'Les fins rapprochées sont regroupées en un seul message.',
-      tunnel: 'Uniquement avec l’option WARP.',
-      diskLow: 'Une seule alerte, jusqu’à ce que l’espace se libère.',
-      loginBlocked: 'Signale une tentative d’intrusion probable.',
-    } as Record<NotificationEvent, string>,
     threshold: 'Seuil d’alerte (% d’espace libre)',
     saved: 'Notifications enregistrées',
     saveFailed: 'Enregistrement impossible',
@@ -67,8 +56,8 @@ const messages = defineMessages({
     unavailable: 'Réglages indisponibles',
   },
   en: {
-    title: 'Notifications',
-    subtitle: 'Get notified on your phone or your Discord server when something happens.',
+    title: 'Server channel',
+    subtitle: 'Notify the team on ntfy, Discord, Telegram or a webhook when something happens.',
     channel: 'Channel',
     off: 'Disabled',
     channels: { ntfy: 'ntfy', discord: 'Discord', telegram: 'Telegram', webhook: 'Webhook (JSON)' },
@@ -88,18 +77,6 @@ const messages = defineMessages({
     keepToken: 'Saved: leave empty to keep it',
     clearToken: 'Remove the saved token',
     events: 'Events',
-    eventLabels: {
-      torrentCompleted: 'Download complete',
-      tunnel: 'WARP tunnel down or restored',
-      diskLow: 'Low disk space',
-      loginBlocked: 'Sign-ins blocked after too many failures',
-    },
-    eventHints: {
-      torrentCompleted: 'Downloads finishing close together are grouped into one message.',
-      tunnel: 'Only with the WARP option.',
-      diskLow: 'A single alert, until space is freed.',
-      loginBlocked: 'Flags a likely intrusion attempt.',
-    },
     threshold: 'Alert threshold (% free space)',
     saved: 'Notifications saved',
     saveFailed: 'Could not save',
@@ -131,9 +108,21 @@ const toDraft = (s: NotificationSettings): Draft => ({
   diskThreshold: String(s.diskThreshold),
 });
 
+/** Notifications push de l'appareil pour tous ; canal du serveur pour l'administrateur. */
 export function NotificationsPage() {
+  const { data: me } = useMe();
+  return (
+    <div className="space-y-6">
+      <PushDevicePanel />
+      {me?.user.role === 'admin' && <ChannelSettings />}
+    </div>
+  );
+}
+
+function ChannelSettings() {
   const t = useMessages(messages);
   const c = useMessages(commonMessages);
+  const e = useMessages(eventMessages);
   const toast = useToast();
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: queryKeys.notifications, queryFn: api.notifications });
@@ -305,8 +294,8 @@ export function NotificationsPage() {
                 key={event}
                 checked={draft.events[event]}
                 onChange={(value) => set({ events: { ...draft.events, [event]: value } })}
-                label={t.eventLabels[event]}
-                description={t.eventHints[event]}
+                label={e.labels[event]}
+                description={e.hints[event]}
               />
             ))}
             {draft.events.diskLow && (

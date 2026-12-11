@@ -37,6 +37,9 @@ administrator (by design, they have access to everything).
   daemon (root) may go out outside the tunnel, never qBittorrent (uid 1000) — and
   qBittorrent bound to the tunnel interface. The tunnel status is checked every 30 s and
   shown in the panel (addresses are only shown to administrators).
+- Cloud option (rclone): its API is never published, only the panel reaches it over the
+  `backend` network, with a generated password (`RCLONE_RC_PASS`). Downloads are mounted
+  read-only; same hardening as the panel (read-only, no capabilities, unprivileged user).
 
 ### Authentication
 
@@ -158,10 +161,36 @@ administrator (by design, they have access to everything).
   checked again at every download: owner still active, path still inside their space.
 - Tokens are masked in the logs. Dedicated limiter: 60 requests per minute and per IP.
 
+### Apps and access tokens
+
+- Apps (Sonarr, Radarr…, Prometheus metrics) never use the account password, which is
+  protected by two-factor authentication, but a **personal token**: created after confirming
+  the password, shown only once, and only its SHA-256 hash is stored. Each token has a limited
+  usage (apps or metrics), an optional expiry, and can be revoked in one click; its last use
+  (date, IP) is shown.
+- A rejected token counts as a failed sign-in (same per-IP limiter, same alert); a disabled
+  account, or one that must change its password, loses token access.
+- The qBittorrent-compatible API only gives access to the account's torrents; app categories
+  stay subfolders of the user's space, and additions follow the interface's rules (quota,
+  links checked against SSRF, audit log).
+- Metrics (`/metrics`) require a token with the "metrics" usage, which only administrators can
+  create, and contain numbers only: no torrent or file names, no IP addresses.
+
+### Backups
+
+- Administrators only. Files with `600` permissions in a `700` folder: they contain password
+  hashes and encrypted secrets.
+- Downloading or restoring a backup requires confirming your password (rate-limited) and is
+  recorded in the audit log, flagged as sensitive.
+- A restored database is checked first (SQLite integrity, schema version, an active
+  administrator); the replaced database is backed up beforehand. The restore is applied at
+  restart, before the database is opened.
+
 ### Secrets at rest
 
-- TOTP secrets, share tokens and notification settings (webhook URLs, Telegram bot token,
-  ntfy token) encrypted with **AES-256-GCM** using a key derived from `APP_SECRET`
+- TOTP secrets, share tokens, notification settings (webhook URLs, Telegram bot token,
+  ntfy token) and the push notification private key (VAPID) encrypted with **AES-256-GCM**
+  using a key derived from `APP_SECRET`
   (HKDF-SHA256): a database leak alone does not expose them. Notification secrets are
   never sent back to the interface.
 - SQLite database and `.env` with `600` permissions.
@@ -174,13 +203,42 @@ administrator (by design, they have access to everything).
   sign-in containing "@everyone" notifies nobody.
 - "Sign-ins blocked" alert when the limiter blocks an IP or an account after too many
   failures: a likely intrusion attempt.
+- Push notifications: end-to-end encrypted for the device (RFC 8291); the browser's push
+  service only sees an encrypted message, signed with the server's VAPID key (RFC 8292). Each
+  user only gets their own torrents; server alerts only go to administrators. The panel only
+  sends to public https addresses (DNS resolution checked at connection time, no redirects);
+  a subscription only moves to another account with the same keys, and signing out
+  unsubscribes the device.
+
+### Cloud upload
+
+- Destination picked by administrators among the remotes configured in rclone; storage
+  credentials stay in rclone's configuration, never in the panel.
+- Copied paths are computed by the server from the torrent (inside its owner's space): a user
+  can neither upload someone else's files nor choose the source or destination.
+
+### Updates
+
+- The panel never gets access to Docker. An administrator's click (CSRF-protected) only
+  creates an empty request file in `data/app/updates`; the update assistant runs on the host,
+  as the owner of the Nimbus folder (root only if that folder belongs to root).
+- The assistant ignores what the panel writes: it reads the latest published release from
+  GitHub itself (drafts and pre-releases excluded), fetches the matching tag over HTTPS from
+  the repository set in `.env` (`UPDATE_REPO`, which the panel cannot change) and only moves
+  forward (`git merge --ff-only`): local changes are never overwritten. At worst, a
+  compromised panel could trigger an update to the latest official release.
+- Database backed up before each update (`600` permissions), automatic rollback if the new
+  version does not start, and a failed version is not retried automatically.
+- The panel checks `api.github.com` twice a day: only the server's IP address is sent. This
+  can be turned off in *Settings › Updates*.
 
 ### Traceability
 
 - Audit log: sign-ins (successful and failed, method used), password and 2FA changes,
   account management, torrents and files added and deleted, share links, RSS feeds and
-  rules, settings (notifications included). Each entry records the author, the target and
-  the IP. Configurable retention, 90 days by default.
+  rules, settings (notifications, seeding rules, backups, cloud), access tokens created or
+  revoked, backups created, downloaded, deleted or restored, updates requested, installed or
+  failed. Each entry records the author, the target and the IP. Configurable retention, 90 days by default.
 - Structured application logs (JSON). Cookies and authorization headers are masked.
 
 ### Quality
@@ -188,7 +246,8 @@ administrator (by design, they have access to everything).
 - Every input validated with schemas (Zod), strict TypeScript.
 - Automated security tests: path traversal, symbolic links, CSRF, TOTP replay,
   single-use recovery codes, isolation (files and RSS), session revocation, headers,
-  authenticated encryption, notification secrets.
+  authenticated encryption, notification secrets, access tokens and isolation of the
+  qBittorrent-compatible API, backup checks, Web Push encryption (RFC 8291 test vector).
 - Dependencies watched by Dependabot (npm, Docker images, GitHub Actions); CI on Node.js 24
   and 26.
 

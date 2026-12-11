@@ -1,14 +1,26 @@
 import type {
   AdminUser,
+  ApiToken,
+  ApiTokensState,
   AuditEntry,
+  Backup,
+  BackupSettings,
+  CloudAvailability,
+  CloudSettings,
+  CloudStatus,
+  CloudUpload,
   FileEntry,
   LoginResult,
   Me,
   Meta,
+  NotificationEvent,
   NotificationInput,
   NotificationSettings,
   Passkey,
+  PushDevice,
+  PushInfo,
   RssRuleInput,
+  SeedingRule,
   RssState,
   Peer,
   PublicShare,
@@ -16,10 +28,13 @@ import type {
   Share,
   Stats,
   Torrent,
+  TorrentCreation,
   TorrentDetails,
   TorrentFile,
+  TokenScope,
   TorrentSettings,
   Tracker,
+  UpdateState,
   User,
 } from './types.ts';
 import { defineMessages, getLang, messagesFor } from './i18n.tsx';
@@ -71,11 +86,12 @@ export function onApiError(listener: ErrorListener): () => void {
   return () => listeners.delete(listener);
 }
 
-async function request<T>(
+/** Envoie une requête à l'API ; une réponse en erreur devient une `ApiError` (message traduit). */
+async function send(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   body?: unknown,
-): Promise<T> {
+): Promise<Response> {
   // La langue choisie dans l'interface : le serveur traduit ses messages d'erreur.
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Nimbus-Lang': getLang() };
   let payload: BodyInit | undefined;
@@ -94,8 +110,8 @@ async function request<T>(
   } catch {
     throw new ApiError(messagesFor(messages).network, 0, 'NETWORK_ERROR');
   }
-  const data = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
   if (!response.ok) {
+    const data = (await response.json().catch(() => null)) as { error?: string; message?: string } | null;
     const error = new ApiError(
       data?.message ?? messagesFor(messages).status(response.status),
       response.status,
@@ -104,7 +120,16 @@ async function request<T>(
     for (const listener of listeners) listener(error, url);
     throw error;
   }
-  return data as T;
+  return response;
+}
+
+async function request<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  url: string,
+  body?: unknown,
+): Promise<T> {
+  const response = await send(method, url, body);
+  return (await response.json().catch(() => null)) as T;
 }
 
 const enc = encodeURIComponent;
@@ -134,6 +159,10 @@ export const api = {
   addPasskey: (challenge: string, name: string, credential: RegistrationJSON) =>
     request<{ passkey: Passkey }>('POST', '/api/auth/passkeys', { challenge, name, credential }),
   removePasskey: (id: string) => request<{ ok: true }>('DELETE', `/api/auth/passkeys/${enc(id)}`),
+  apiTokens: () => request<ApiTokensState>('GET', '/api/auth/tokens'),
+  createApiToken: (body: { name: string; scopes: TokenScope[]; expiresInDays: number | null; password: string }) =>
+    request<{ token: string; apiToken: ApiToken }>('POST', '/api/auth/tokens', body),
+  revokeApiToken: (id: string) => request<{ ok: true }>('DELETE', `/api/auth/tokens/${enc(id)}`),
   passkeyLoginOptions: () => request<PasskeyRequestOptions>('POST', '/api/auth/login/passkey/options'),
   loginWithPasskey: (challenge: string, credential: AuthenticationJSON) =>
     request<{ user: User }>('POST', '/api/auth/login/passkey', { challenge, credential }),
@@ -148,6 +177,9 @@ export const api = {
     deleteFiles = false,
   ) => request<{ ok: true }>('POST', '/api/torrents/action', { hashes, action, deleteFiles }),
   torrent: (hash: string) => request<TorrentDetails>('GET', `/api/torrents/${hash}`),
+  createTorrent: (body: { path: string; private: boolean; trackers: string[]; comment: string; seed: boolean }) =>
+    request<{ job: TorrentCreation }>('POST', '/api/torrent-creator', body),
+  torrentCreation: (id: string) => request<{ job: TorrentCreation }>('GET', `/api/torrent-creator/${enc(id)}`),
   torrentFiles: (hash: string) => request<{ files: TorrentFile[] }>('GET', `/api/torrents/${hash}/files`),
   setFilePriority: (hash: string, indexes: number[], priority: number) =>
     request<{ ok: true }>('POST', `/api/torrents/${hash}/files/priority`, { indexes, priority }),
@@ -179,24 +211,78 @@ export const api = {
 
   // Administration
   users: () => request<{ users: AdminUser[] }>('GET', '/api/users'),
-  createUser: (body: { username: string; password: string; role: 'admin' | 'user'; quotaBytes: number | null }) =>
-    request<{ user: AdminUser }>('POST', '/api/users', body),
+  createUser: (body: {
+    username: string;
+    password: string;
+    role: 'admin' | 'user';
+    quotaBytes: number | null;
+    downloadLimit: number | null;
+    uploadLimit: number | null;
+  }) => request<{ user: AdminUser }>('POST', '/api/users', body),
   updateUser: (
     id: number,
     body: Partial<{
       role: 'admin' | 'user';
       disabled: boolean;
       quotaBytes: number | null;
+      downloadLimit: number | null;
+      uploadLimit: number | null;
       password: string;
       resetTwoFactor: true;
     }>,
   ) => request<{ user: AdminUser }>('PATCH', `/api/users/${id}`, body),
   deleteUser: (id: number) => request<{ ok: true }>('DELETE', `/api/users/${id}`),
+  backups: () => request<{ backups: Backup[]; settings: BackupSettings }>('GET', '/api/admin/backups'),
+  createBackup: () => request<{ backup: Backup }>('POST', '/api/admin/backups'),
+  saveBackupSettings: (settings: BackupSettings) =>
+    request<{ settings: BackupSettings }>('PUT', '/api/admin/backups/settings', settings),
+  deleteBackup: (name: string) => request<{ ok: true }>('DELETE', `/api/admin/backups/${enc(name)}`),
+  downloadBackup: async (name: string, password: string) =>
+    (await send('POST', `/api/admin/backups/${enc(name)}/download`, { password })).blob(),
+  restoreBackup: (name: string, password: string) =>
+    request<{ ok: true; restarting: true }>('POST', `/api/admin/backups/${enc(name)}/restore`, { password }),
+  /** Le mot de passe précède le fichier : le serveur le vérifie avant de recevoir la sauvegarde. */
+  restoreUpload: (file: File, password: string) => {
+    const form = new FormData();
+    form.append('password', password);
+    form.append('file', file);
+    return request<{ ok: true; restarting: true }>('POST', '/api/admin/backups/restore', form);
+  },
   setAltSpeed: (enabled: boolean) => request<{ ok: true }>('POST', '/api/transfer/alt-speed', { enabled }),
   torrentSettings: () =>
     request<{ settings: Partial<TorrentSettings>; listenPort: number | null }>('GET', '/api/settings/torrent'),
   updateTorrentSettings: (patch: Partial<TorrentSettings>) =>
     request<{ ok: true }>('PATCH', '/api/settings/torrent', patch),
+  // Règles de partage
+  seedingRule: () => request<{ rule: SeedingRule }>('GET', '/api/seeding'),
+  saveSeedingRule: (rule: SeedingRule) => request<{ rule: SeedingRule }>('PUT', '/api/seeding', rule),
+  seedingPreview: ({ ratio, days, action }: Omit<SeedingRule, 'enabled'>) => {
+    const query = new URLSearchParams({ action });
+    if (ratio !== null) query.set('ratio', String(ratio));
+    if (days !== null) query.set('days', String(days));
+    return request<{ count: number; names: string[] }>('GET', `/api/seeding/preview?${query}`);
+  },
+  // Notifications push (l'adresse d'abonnement voyage dans le corps, jamais dans l'URL)
+  pushInfo: () => request<PushInfo>('GET', '/api/push'),
+  pushDevice: (endpoint: string) =>
+    request<{ device: PushDevice | null }>('POST', '/api/push/subscription/status', { endpoint }),
+  subscribePush: (body: {
+    endpoint: string;
+    keys: { p256dh: string; auth: string };
+    events: NotificationEvent[];
+    device: string | null;
+  }) => request<{ device: PushDevice }>('POST', '/api/push/subscription', body),
+  unsubscribePush: (endpoint: string) =>
+    request<{ removed: boolean }>('POST', '/api/push/subscription/remove', { endpoint }),
+  testPush: (endpoint: string) => request<{ ok: true }>('POST', '/api/push/subscription/test', { endpoint }),
+  // Cloud
+  cloud: () => request<CloudAvailability>('GET', '/api/cloud'),
+  cloudUploads: () => request<{ uploads: CloudUpload[] }>('GET', '/api/cloud/uploads'),
+  uploadToCloud: (hash: string) => request<{ upload: CloudUpload }>('POST', '/api/cloud/uploads', { hash }),
+  cancelCloudUpload: (id: number) => request<{ upload: CloudUpload }>('DELETE', `/api/cloud/uploads/${id}`),
+  cloudSettings: () => request<{ settings: CloudSettings; status: CloudStatus }>('GET', '/api/cloud/settings'),
+  saveCloudSettings: (settings: CloudSettings) =>
+    request<{ settings: CloudSettings }>('PUT', '/api/cloud/settings', settings),
   // RSS
   rss: () => request<RssState>('GET', '/api/rss'),
   addRssFeed: (body: { name: string; url: string }) => request<{ ok: true }>('POST', '/api/rss/feeds', body),
@@ -214,6 +300,12 @@ export const api = {
   saveNotifications: (body: NotificationInput) =>
     request<{ settings: NotificationSettings }>('PUT', '/api/admin/notifications', body),
   testNotifications: (body: NotificationInput) => request<{ ok: true }>('POST', '/api/admin/notifications/test', body),
+  updates: () => request<UpdateState>('GET', '/api/admin/updates'),
+  checkUpdates: () => request<UpdateState>('POST', '/api/admin/updates/check'),
+  saveUpdateSettings: (settings: { check: boolean; auto: boolean }) =>
+    request<UpdateState>('PUT', '/api/admin/updates/settings', settings),
+  installUpdate: () => request<UpdateState>('POST', '/api/admin/updates/install'),
+  updateLog: () => request<{ log: string }>('GET', '/api/admin/updates/log'),
   audit: (params: { before?: number; action?: string; limit?: number }) => {
     const query = new URLSearchParams();
     if (params.before) query.set('before', String(params.before));
@@ -228,4 +320,5 @@ export const fileUrl = {
   stream: (path: string) => `/api/files/stream?path=${enc(path)}`,
   subtitle: (path: string) => `/api/files/subtitle?path=${enc(path)}`,
   share: (token: string) => `/api/public/shares/${enc(token)}/download`,
+  createdTorrent: (id: string) => `/api/torrent-creator/${enc(id)}/file`,
 };

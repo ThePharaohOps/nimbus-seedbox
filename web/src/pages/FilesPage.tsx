@@ -4,6 +4,7 @@ import {
   Download,
   Ellipsis,
   Eye,
+  FilePlus2,
   FolderArchive,
   FolderOpen,
   House,
@@ -16,6 +17,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { FileIcon, isPreviewable } from '../components/files/FileIcon.tsx';
 import { MediaViewer } from '../components/files/MediaViewer.tsx';
+import { CreateTorrentDialog } from '../components/files/CreateTorrentDialog.tsx';
 import { ShareDialog } from '../components/files/ShareDialog.tsx';
 import { PageHeader } from '../components/layout/AppShell.tsx';
 import { IconButton, buttonClasses } from '../components/ui/button.tsx';
@@ -71,6 +73,7 @@ const messages = defineMessages({
     downloadZip: 'Télécharger en ZIP',
     open: 'Ouvrir',
     shareLink: 'Partager par lien…',
+    createTorrent: 'Créer un .torrent…',
     delete: 'Supprimer…',
     moreActions: 'Plus d’actions',
     items: (n: number) => `${n} élément${n > 1 ? 's' : ''}`,
@@ -113,6 +116,7 @@ const messages = defineMessages({
     downloadZip: 'Download as ZIP',
     open: 'Open',
     shareLink: 'Share via link…',
+    createTorrent: 'Create a .torrent…',
     delete: 'Delete…',
     moreActions: 'More actions',
     items: (n: number) => `${n} item${n === 1 ? '' : 's'}`,
@@ -132,6 +136,7 @@ export function FilesPage() {
   const [filter, setFilter] = useState('');
   const [preview, setPreview] = useState<FileEntry | null>(null);
   const [shareTarget, setShareTarget] = useState<{ path: string; name: string; isDir: boolean } | null>(null);
+  const [torrentTarget, setTorrentTarget] = useState<{ path: string; name: string } | null>(null);
 
   const path = (params.get('path') ?? '').replace(/^\/+|\/+$/g, '');
   const { data, isLoading, isFetching, error } = useQuery({
@@ -357,6 +362,11 @@ export function FilesPage() {
                           onSelect: () =>
                             setShareTarget({ path: entry.path, name: entry.name, isDir: entry.type === 'dir' }),
                         },
+                        {
+                          label: t.createTorrent,
+                          icon: <FilePlus2 />,
+                          onSelect: () => setTorrentTarget({ path: entry.path, name: entry.name }),
+                        },
                         'separator',
                         { label: t.delete, icon: <Trash2 />, onSelect: () => void remove(entry), danger: true },
                       ]}
@@ -387,6 +397,7 @@ export function FilesPage() {
         onNavigate={setPreview}
       />
       <ShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />
+      <CreateTorrentDialog target={torrentTarget} onClose={() => setTorrentTarget(null)} />
     </>
   );
 }

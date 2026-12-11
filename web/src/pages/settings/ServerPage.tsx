@@ -33,6 +33,24 @@ const messages = defineMessages({
     ul: 'Envoi',
     altDl: 'Réception (vitesse réduite)',
     altUl: 'Envoi (vitesse réduite)',
+    scheduler: 'Planifier la vitesse réduite',
+    schedulerText:
+      'Les limites de vitesse réduite s’appliquent d’elles-mêmes sur cette plage horaire (heure du serveur).',
+    from: 'De',
+    to: 'À',
+    days: 'Jours',
+    dayChoices: [
+      'Tous les jours',
+      'En semaine',
+      'Le week-end',
+      'Le lundi',
+      'Le mardi',
+      'Le mercredi',
+      'Le jeudi',
+      'Le vendredi',
+      'Le samedi',
+      'Le dimanche',
+    ],
     queue: 'File d’attente',
     queueText: 'Nombre de torrents actifs simultanément (−1 = illimité).',
     enableQueue: 'Activer la file d’attente',
@@ -83,6 +101,23 @@ const messages = defineMessages({
     ul: 'Upload',
     altDl: 'Download (reduced speed)',
     altUl: 'Upload (reduced speed)',
+    scheduler: 'Schedule the reduced speed',
+    schedulerText: 'The reduced speed limits apply on their own during this time range (server time).',
+    from: 'From',
+    to: 'To',
+    days: 'Days',
+    dayChoices: [
+      'Every day',
+      'Weekdays',
+      'Weekends',
+      'Mondays',
+      'Tuesdays',
+      'Wednesdays',
+      'Thursdays',
+      'Fridays',
+      'Saturdays',
+      'Sundays',
+    ],
     queue: 'Queue',
     queueText: 'Number of torrents active at the same time (−1 = unlimited).',
     enableQueue: 'Enable queueing',
@@ -173,6 +208,38 @@ function SpeedField({
             onChange(fromKiB(clean));
           }}
           suffix={<span className="pr-2 text-xs text-ink-3">{t.speedUnit}</span>}
+        />
+      )}
+    </Field>
+  );
+}
+
+const pad = (n: number | undefined) => String(n ?? 0).padStart(2, '0');
+
+/** Heure (HH:MM) d'une borne du planificateur. */
+function TimeField({
+  label,
+  hour,
+  minute,
+  onChange,
+}: {
+  label: string;
+  hour: number | undefined;
+  minute: number | undefined;
+  onChange: (hour: number, minute: number) => void;
+}) {
+  return (
+    <Field label={label}>
+      {(id) => (
+        <Input
+          id={id}
+          type="time"
+          required
+          value={`${pad(hour)}:${pad(minute)}`}
+          onChange={(e) => {
+            const [h, m] = e.target.value.split(':').map(Number);
+            if (Number.isInteger(h) && Number.isInteger(m)) onChange(h!, m!);
+          }}
         />
       )}
     </Field>
@@ -287,6 +354,49 @@ export function ServerPage() {
           <SpeedField label={t.ul} value={draft.up_limit} onChange={(v) => set('up_limit', v)} />
           <SpeedField label={t.altDl} value={draft.alt_dl_limit} onChange={(v) => set('alt_dl_limit', v)} />
           <SpeedField label={t.altUl} value={draft.alt_up_limit} onChange={(v) => set('alt_up_limit', v)} />
+        </div>
+        <div className="mt-5 space-y-4 border-t border-line pt-5">
+          <Switch
+            checked={draft.scheduler_enabled ?? false}
+            onChange={(v) => set('scheduler_enabled', v)}
+            label={t.scheduler}
+            description={t.schedulerText}
+          />
+          {draft.scheduler_enabled && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              <TimeField
+                label={t.from}
+                hour={draft.schedule_from_hour}
+                minute={draft.schedule_from_min}
+                onChange={(hour, minute) =>
+                  setDraft((d) => ({ ...d, schedule_from_hour: hour, schedule_from_min: minute }))
+                }
+              />
+              <TimeField
+                label={t.to}
+                hour={draft.schedule_to_hour}
+                minute={draft.schedule_to_min}
+                onChange={(hour, minute) =>
+                  setDraft((d) => ({ ...d, schedule_to_hour: hour, schedule_to_min: minute }))
+                }
+              />
+              <Field label={t.days}>
+                {(id) => (
+                  <Select
+                    id={id}
+                    value={draft.scheduler_days ?? 0}
+                    onChange={(e) => set('scheduler_days', Number(e.target.value))}
+                  >
+                    {t.dayChoices.map((label, value) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            </div>
+          )}
         </div>
       </Section>
 

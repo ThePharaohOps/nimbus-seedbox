@@ -1,0 +1,50 @@
+# Option cloud : rclone copie les téléchargements terminés vers un stockage distant
+# (Google Drive, OneDrive, Dropbox, S3, SFTP… plus de 70 fournisseurs).
+#
+#   1. Créez un « remote » (une seule fois, assistant interactif) :
+#        mkdir -p data/rclone
+#        docker compose -f docker-compose.yml -f docker-compose.rclone.yml run --rm rclone config
+#      Sur un serveur sans navigateur, répondez « n » à « Use web browser to automatically
+#      authenticate » et suivez les instructions (rclone authorize sur votre ordinateur).
+#   2. Démarrez la pile avec l'option :
+#        docker compose -f docker-compose.yml -f docker-compose.rclone.yml up -d
+#      (ou ajoutez docker-compose.rclone.yml à COMPOSE_FILE dans .env).
+#   3. Dans le panneau : Paramètres › Cloud, choisissez le remote et le dossier.
+#
+# L'API de rclone n'est jamais publiée : seul le panneau la joint, sur le réseau interne,
+# avec un mot de passe (RCLONE_RC_PASS). Les téléchargements sont montés en lecture seule.
+
+services:
+  rclone:
+    image: rclone/rclone:1.76.1
+    restart: unless-stopped
+    user: '${PUID:-1000}:${PGID:-1000}'
+    command:
+      - rcd
+      - --rc-addr=:5572
+      # Les tâches terminées restent consultables une heure (suivi par le panneau).
+      - --rc-job-expire-duration=1h
+    environment:
+      RCLONE_CONFIG: /config/rclone/rclone.conf
+      XDG_CACHE_HOME: /tmp
+      RCLONE_RC_USER: nimbus
+      RCLONE_RC_PASS: ${RCLONE_RC_PASS:?RCLONE_RC_PASS manquant — relancez ./scripts/install.sh ou ajoutez-le à .env}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - ./data/rclone:/config/rclone
+      - ${DOWNLOADS_PATH:-./data/downloads}:/downloads:ro
+    networks: [backend, egress]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  app:
+    environment:
+      RCLONE_URL: http://rclone:5572
+      RCLONE_PASS: ${RCLONE_RC_PASS:?RCLONE_RC_PASS manquant}

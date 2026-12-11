@@ -1,17 +1,27 @@
+import { rootCategory } from './ownership.ts';
 import type { QbtTorrent } from './qbittorrent.ts';
 
-export type TorrentStatus =
-  | 'downloading'
-  | 'metadata'
-  | 'stalled'
-  | 'queued'
-  | 'seeding'
-  | 'completed'
-  | 'paused'
-  | 'checking'
-  | 'moving'
-  | 'error'
-  | 'unknown';
+export const TORRENT_STATUSES = [
+  'downloading',
+  'metadata',
+  'stalled',
+  'queued',
+  'seeding',
+  'completed',
+  'paused',
+  'checking',
+  'moving',
+  'error',
+  'unknown',
+] as const;
+
+export type TorrentStatus = (typeof TORRENT_STATUSES)[number];
+
+/** Identifiant d'un torrent : empreinte v1 (SHA-1) ou v2 (SHA-256), en minuscules. */
+export const HASH_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+
+/** Torrent arrêté par l'utilisateur (« stopped » depuis qBittorrent 5, « paused » avant). */
+export const isStopped = (state: string): boolean => state.startsWith('stopped') || state.startsWith('paused');
 
 /** Regroupe les ~20 états de qBittorrent (v4 et v5) en statuts lisibles. */
 export function statusOf(state: string): TorrentStatus {
@@ -120,7 +130,7 @@ export function toTorrentDto(
     peersTotal: t.num_incomplete ?? 0,
     addedOn: (t.added_on ?? 0) * 1000,
     completedOn: t.completion_on && t.completion_on > 0 ? t.completion_on * 1000 : null,
-    owner: options.owners.get(t.category ?? '') ?? null,
+    owner: options.owners.get(rootCategory(t.category)) ?? null,
     path: t.content_path ? options.relativePath(t.content_path) : null,
     folder: t.root_path || t.save_path ? options.relativePath(t.root_path || t.save_path) : null,
     tracker: trackerHost(t.tracker),

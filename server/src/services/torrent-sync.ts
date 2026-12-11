@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import { rootCategory } from './ownership.ts';
 import type { QBittorrentClient, QbtCategory, QbtMainData, QbtServerState, QbtTorrent } from './qbittorrent.ts';
 
 export interface SpeedSample {
@@ -161,10 +162,11 @@ export class TorrentSync {
     const perCategory = new Map<string, { dl: number; ul: number }>();
     for (const name of this.categories.keys()) perCategory.set(name, { dl: 0, ul: 0 });
     for (const torrent of this.torrents.values()) {
-      const total = perCategory.get(torrent.category) ?? { dl: 0, ul: 0 };
+      const category = rootCategory(torrent.category);
+      const total = perCategory.get(category) ?? { dl: 0, ul: 0 };
       total.dl += torrent.dlspeed ?? 0;
       total.ul += torrent.upspeed ?? 0;
-      perCategory.set(torrent.category, total);
+      perCategory.set(category, total);
     }
     this.#push(GLOBAL_SCOPE, { t: now, dl: this.server.dl_info_speed ?? 0, ul: this.server.up_info_speed ?? 0 });
     for (const [category, total] of perCategory) this.#push(category, { t: now, ...total });
@@ -188,9 +190,9 @@ export class TorrentSync {
     return since > 0 ? samples.filter((s) => s.t > since) : samples;
   }
 
-  /** Torrents d'une catégorie (null = tous). */
+  /** Torrents d'une catégorie racine, sous-catégories comprises (null = tous). */
   list(category: string | null): QbtTorrent[] {
     const all = [...this.torrents.values()];
-    return category === null ? all : all.filter((t) => t.category === category);
+    return category === null ? all : all.filter((t) => rootCategory(t.category) === category);
   }
 }

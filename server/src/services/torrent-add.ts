@@ -1,15 +1,23 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { AppContext } from '../context.ts';
 import { HttpError, badRequest } from '../errors.ts';
 import { PermanentFetchError, UnsafeUrlError, assertPublicUrl, fetchTorrentFile } from '../lib/safe-fetch.ts';
-import { magnetSourcesError } from '../lib/trackers.ts';
+import { magnetSourcesError, trackerUrlError } from '../lib/trackers.ts';
 import type { AuthUser } from '../plugins/auth.ts';
 import { QbtError } from './qbittorrent.ts';
-import { categoryFor } from './users.ts';
+import { appCategoryFor, categoryFor } from './ownership.ts';
 
 /**
- * Ajout de torrents pour un utilisateur, commun à la page Torrents et au RSS : quota,
- * catégorie et dossier de l'utilisateur, journal d'audit.
+ * Ajout de torrents pour un utilisateur, commun à la page Torrents, au RSS et aux
+ * applications connectées : quota, catégorie et dossier de l'utilisateur, journal d'audit.
  */
+
+/** Origine d'un ajout, consignée dans le journal d'audit. */
+export interface AddMeta {
+  ip: string | null;
+  source?: 'rss' | 'api' | 'creator';
+}
 
 export const MAGNET_RE = /^magnet:\?(?:.*&)?xt=urn:bt(?:ih|mh):[a-z0-9]+/i;
 
@@ -23,6 +31,22 @@ export function assertMagnet(value: string): void {
   // Les trackers et sources contenus dans le lien ne doivent pas viser le réseau interne.
   const sourceError = magnetSourcesError(value);
   if (sourceError) throw badRequest(`Lien magnet refusé, ${sourceError}`, 'INVALID_MAGNET');
+}
+
+/** Lève une erreur 400 lisible si une URL de tracker est refusée (réseau interne, protocole…). */
+export function assertTrackerUrls(urls: string[]): void {
+  for (const url of urls) {
+    const error = trackerUrlError(url);
+    if (error) throw badRequest(`Tracker refusé (${url.slice(0, 120)}) : ${error}`, 'INVALID_TRACKER');
+  }
+}
+
+/** Fichier .torrent envoyé par un client : contenu bencode vérifié, nom assaini. */
+export function torrentUpload(filename: string, data: Buffer): { name: string; data: Buffer } {
+  if (data.length === 0 || data[0] !== 0x64 /* « d » : dictionnaire bencode */) {
+    throw badRequest(`« ${filename} » n’est pas un fichier .torrent valide`, 'INVALID_TORRENT');
+  }
+  return { name: filename.replace(/[^\w.\- ]+/g, '_').slice(0, 200) || 'fichier.torrent', data };
 }
 
 /** Espace occupé par les torrents d'un utilisateur. */
@@ -44,12 +68,36 @@ export function assertQuota(ctx: AppContext, user: Pick<AuthUser, 'username' | '
   }
 }
 
-/** Catégorie qBittorrent et dossier (vu par qBittorrent) de l'utilisateur, créés au besoin. */
-export async function userTarget(ctx: AppContext, username: string): Promise<{ category: string; savePath: string }> {
-  const category = categoryFor(username);
-  const savePath = ctx.files.toQbtPath(await ctx.files.ensureUserDir(username));
+/**
+ * Catégorie qBittorrent et dossier (vu par qBittorrent) de l'utilisateur, créés au besoin.
+ * Une catégorie d'application (`tv` pour Sonarr) a son sous-dossier : `<utilisateur>/tv`.
+ */
+export async function userTarget(
+  ctx: AppContext,
+  username: string,
+  appCategory = '',
+): Promise<{ category: string; savePath: string }> {
+  let dir = await ctx.files.ensureUserDir(username);
+  if (appCategory) {
+    dir = path.join(dir, appCategory);
+    await fs.promises.mkdir(dir, { recursive: true });
+  }
+  const category = appCategory ? appCategoryFor(username, appCategory) : categoryFor(username);
+  const savePath = ctx.files.toQbtPath(dir);
   await ctx.qbt.ensureCategory(category, savePath);
   return { category, savePath };
+}
+
+export interface AddOptions {
+  stopped: boolean;
+  sequential?: boolean;
+  /** Catégorie d'application (déjà validée), sinon la catégorie de l'utilisateur. */
+  appCategory?: string;
+  /**
+   * Fichiers déjà présents sur la seedbox (torrent créé ici) : dossier qui les contient, vu
+   * par qBittorrent et déjà vérifié. qBittorrent les contrôle puis les partage.
+   */
+  seedFrom?: string;
 }
 
 /**
@@ -59,25 +107,27 @@ export async function userTarget(ctx: AppContext, username: string): Promise<{ c
 export async function addTorrentsForUser(
   ctx: AppContext,
   user: AuthUser,
-  input: { urls: string[]; files: { name: string; data: Buffer }[]; stopped: boolean; sequential: boolean },
-  meta: { ip: string | null; source?: 'rss' },
+  input: AddOptions & { urls: string[]; files: { name: string; data: Buffer }[] },
+  meta: AddMeta,
 ): Promise<{ added: number; failed: number }> {
   const count = input.urls.length + input.files.length;
   if (count === 0) throw badRequest('Ajoutez au moins un lien magnet ou un fichier .torrent');
   if (count > 50) throw badRequest('50 torrents maximum par ajout');
   assertQuota(ctx, user);
 
-  const { category, savePath } = await userTarget(ctx, user.username);
+  const target = await userTarget(ctx, user.username, input.appCategory);
+  const sequential = input.sequential ?? false;
   let result: { added: number; failed: number };
   try {
     result = await ctx.qbt.addTorrents({
       urls: input.urls,
       files: input.files,
-      savePath,
-      category,
+      savePath: input.seedFrom ?? target.savePath,
+      category: target.category,
       stopped: input.stopped,
-      sequential: input.sequential,
-      firstLastPiecePrio: input.sequential,
+      sequential,
+      firstLastPiecePrio: sequential,
+      ...(input.seedFrom ? { contentLayout: 'Original' as const } : {}),
     });
   } catch (error) {
     if (error instanceof QbtError && error.status === 415) {
@@ -117,10 +167,10 @@ export async function addTorrentFromUrl(
   ctx: AppContext,
   user: AuthUser,
   url: string,
-  options: { stopped: boolean },
-  meta: { ip: string | null; source?: 'rss' },
+  options: AddOptions,
+  meta: AddMeta,
 ): Promise<{ added: number; failed: number }> {
-  const input = { urls: [] as string[], files: [] as { name: string; data: Buffer }[], ...options, sequential: false };
+  const input = { ...options, urls: [] as string[], files: [] as { name: string; data: Buffer }[] };
   if (url.toLowerCase().startsWith('magnet:')) {
     assertMagnet(url);
     input.urls.push(url);

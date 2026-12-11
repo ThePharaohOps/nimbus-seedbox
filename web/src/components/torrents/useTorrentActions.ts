@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { ApiError, api } from '../../lib/api.ts';
 import { defineMessages, useMessages } from '../../lib/i18n.tsx';
@@ -28,6 +28,9 @@ const messages = defineMessages({
     deletedMany: (n: number) => `${n} torrents supprimés`,
     filesErased: 'Les fichiers ont été effacés.',
     deleteFailed: 'Suppression impossible',
+    cloudQueued: (n: number) => (n > 1 ? `${n} envois vers le cloud programmés` : 'Envoi vers le cloud programmé'),
+    cloudHint: 'Suivi dans Paramètres › Cloud.',
+    cloudFailed: 'Envoi vers le cloud impossible',
   },
   en: {
     done: {
@@ -47,6 +50,9 @@ const messages = defineMessages({
     deletedMany: (n: number) => `${n} torrents deleted`,
     filesErased: 'The files have been erased.',
     deleteFailed: 'Could not delete',
+    cloudQueued: (n: number) => (n === 1 ? 'Cloud upload queued' : `${n} cloud uploads queued`),
+    cloudHint: 'Track it in Settings › Cloud.',
+    cloudFailed: 'Could not upload to the cloud',
   },
 });
 
@@ -55,6 +61,7 @@ export function useTorrentActions() {
   const toast = useToast();
   const confirm = useConfirm();
   const t = useMessages(messages);
+  const { data: cloud } = useQuery({ queryKey: queryKeys.cloud, queryFn: api.cloud, staleTime: 60_000 });
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.torrents });
@@ -107,6 +114,23 @@ export function useTorrentActions() {
     [confirm, refresh, toast, t],
   );
 
+  const toCloud = useCallback(
+    async (torrents: Torrent[]) => {
+      let queued = 0;
+      try {
+        for (const torrent of torrents) {
+          await api.uploadToCloud(torrent.hash);
+          queued += 1;
+        }
+        toast.success(t.cloudQueued(queued), t.cloudHint);
+      } catch (error) {
+        toast.error(t.cloudFailed, error instanceof ApiError ? error.message : undefined);
+      }
+      if (queued > 0) void queryClient.invalidateQueries({ queryKey: queryKeys.cloudUploads });
+    },
+    [queryClient, toast, t],
+  );
+
   return useMemo(
     () => ({
       start: (t: Torrent[]) => run(t, 'start'),
@@ -114,7 +138,9 @@ export function useTorrentActions() {
       recheck: (t: Torrent[]) => run(t, 'recheck'),
       reannounce: (t: Torrent[]) => run(t, 'reannounce'),
       remove,
+      /** Envoi vers le cloud, null tant que l'administrateur ne l'a pas configuré. */
+      toCloud: cloud?.configured ? toCloud : null,
     }),
-    [run, remove],
+    [run, remove, toCloud, cloud?.configured],
   );
 }

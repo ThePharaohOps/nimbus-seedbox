@@ -104,7 +104,84 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX passkeys_user ON passkeys(user_id);
   `,
+  // v4 : jetons d'accès personnels (applications compatibles qBittorrent, métriques). Seule
+  // l'empreinte SHA-256 du jeton est stockée ; `scopes` : liste séparée par des virgules.
+  `
+  CREATE TABLE api_tokens (
+    id           TEXT    PRIMARY KEY,
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name         TEXT    NOT NULL,
+    token_hash   TEXT    NOT NULL UNIQUE,
+    scopes       TEXT    NOT NULL,
+    created_at   INTEGER NOT NULL,
+    expires_at   INTEGER,
+    last_used_at INTEGER,
+    last_used_ip TEXT
+  );
+  CREATE INDEX api_tokens_user ON api_tokens(user_id);
+  `,
+  // v5 : règles de partage de chaque utilisateur (arrêter ou supprimer ses torrents terminés
+  // à un ratio ou après une durée). NULL : critère non utilisé.
+  `
+  CREATE TABLE seeding_rules (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    enabled    INTEGER NOT NULL DEFAULT 0,
+    ratio      REAL,
+    days       INTEGER,
+    action     TEXT    NOT NULL CHECK (action IN ('stop', 'delete', 'delete_files')),
+    updated_at INTEGER NOT NULL
+  );
+  `,
+  // v6 : débit maximal de chaque utilisateur, en octets/s (NULL : illimité).
+  `
+  ALTER TABLE users ADD COLUMN download_limit INTEGER;
+  ALTER TABLE users ADD COLUMN upload_limit INTEGER;
+  `,
+  // v7 : envois vers le cloud (rclone). `source` : chemin relatif au dossier des
+  // téléchargements ; `destination` : « remote:chemin » ; `job_id` : tâche rclone en cours.
+  `
+  CREATE TABLE cloud_uploads (
+    id          INTEGER PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    hash        TEXT    NOT NULL,
+    name        TEXT    NOT NULL,
+    source      TEXT    NOT NULL,
+    is_dir      INTEGER NOT NULL,
+    destination TEXT    NOT NULL,
+    origin      TEXT    NOT NULL CHECK (origin IN ('auto', 'manual')),
+    state       TEXT    NOT NULL CHECK (state IN ('queued', 'running', 'done', 'failed', 'cancelled')),
+    job_id      INTEGER,
+    bytes       INTEGER NOT NULL DEFAULT 0,
+    total_bytes INTEGER NOT NULL DEFAULT 0,
+    error       TEXT,
+    created_at  INTEGER NOT NULL,
+    started_at  INTEGER,
+    finished_at INTEGER
+  );
+  CREATE INDEX cloud_uploads_state ON cloud_uploads(state);
+  CREATE INDEX cloud_uploads_user ON cloud_uploads(user_id, created_at);
+  `,
+  // v8 : appareils abonnés aux notifications push (Web Push). `endpoint` : adresse fournie par
+  // le service push du navigateur ; `events` : liste séparée par des virgules.
+  `
+  CREATE TABLE push_subscriptions (
+    id              INTEGER PRIMARY KEY,
+    user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    endpoint        TEXT    NOT NULL UNIQUE,
+    p256dh          TEXT    NOT NULL,
+    auth            TEXT    NOT NULL,
+    events          TEXT    NOT NULL,
+    lang            TEXT    NOT NULL CHECK (lang IN ('fr', 'en')),
+    device          TEXT,
+    created_at      INTEGER NOT NULL,
+    last_success_at INTEGER
+  );
+  CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
+  `,
 ];
+
+/** Version du schéma de la base (nombre de migrations). */
+export const SCHEMA_VERSION = MIGRATIONS.length;
 
 function migrate(db: DatabaseSync): void {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number };

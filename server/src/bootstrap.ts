@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AppContext } from './context.ts';
 import { generatePassword, hashPassword, passwordPolicyError } from './lib/password.ts';
-import { USERNAME_RE, categoryFor } from './services/users.ts';
+import { categoryFor } from './services/ownership.ts';
+import { USERNAME_RE } from './services/users.ts';
 
 /** Prépare l'environnement au démarrage : dossiers, compte administrateur initial. */
 export async function bootstrap(ctx: AppContext, log: FastifyBaseLogger): Promise<void> {
@@ -80,9 +81,10 @@ export async function onQbittorrentConnected(ctx: AppContext, log: FastifyBaseLo
 export function runMaintenance(ctx: AppContext, log: FastifyBaseLogger): void {
   try {
     const sessions = ctx.sessions.purgeExpired();
+    const tokens = ctx.tokens.purgeExpired();
     const shares = ctx.shares.purgeExpired();
     const audit = ctx.audit.purgeOlderThan(ctx.config.auditRetentionDays);
-    if (sessions || shares || audit) log.info({ sessions, shares, audit }, 'Nettoyage effectué');
+    if (sessions || tokens || shares || audit) log.info({ sessions, tokens, shares, audit }, 'Nettoyage effectué');
   } catch (error) {
     log.error({ err: error }, 'Échec du nettoyage périodique');
   }

@@ -6,7 +6,7 @@ import { requestLang, translate } from '../lib/i18n.ts';
 import { currentUser, requireAdmin, requireUser } from '../plugins/auth.ts';
 import { GLOBAL_SCOPE } from '../services/torrent-sync.ts';
 import { statusOf } from '../services/torrent-view.ts';
-import { categoryFor } from '../services/users.ts';
+import { categoryFor, ownsCategory } from '../services/ownership.ts';
 
 const StatsQuery = z.object({ since: z.coerce.number().int().min(0).default(0) });
 
@@ -24,6 +24,13 @@ const SettingsBody = z
     up_limit: limit,
     alt_dl_limit: limit,
     alt_up_limit: limit,
+    // Planificateur : vitesse réduite (limites alternatives) sur une plage horaire.
+    scheduler_enabled: z.boolean(),
+    schedule_from_hour: z.number().int().min(0).max(23),
+    schedule_from_min: z.number().int().min(0).max(59),
+    schedule_to_hour: z.number().int().min(0).max(23),
+    schedule_to_min: z.number().int().min(0).max(59),
+    scheduler_days: z.number().int().min(0).max(9), // 0 : tous, 1 : semaine, 2 : week-end, 3-9 : lundi-dimanche
     queueing_enabled: z.boolean(),
     max_active_downloads: count,
     max_active_uploads: count,
@@ -57,7 +64,7 @@ export async function statsRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const admin = user.role === 'admin';
     const category = categoryFor(user.username);
     const scoped = sync.list(admin ? null : category);
-    const own = admin ? scoped : scoped.filter((t) => t.category === category);
+    const own = admin ? scoped : scoped.filter((t) => ownsCategory(user.username, t.category));
 
     const counts = {
       total: scoped.length,

@@ -6,10 +6,12 @@
 #
 #  Usage : ./scripts/install.sh [--url https://seedbox.example.com] [--admin admin]
 #                               [--downloads /chemin] [--torrent-port 6881]
-#                               [--panel-port 8080] [--warp] [--build] [--no-start] [--force]
+#                               [--panel-port 8080] [--warp] [--cloud] [--build]
+#                               [--no-start] [--force]
 #
 #  --warp  : fait sortir le trafic BitTorrent par Cloudflare WARP (gratuit, avec
 #            coupe-circuit) pour ne jamais exposer l'IP du serveur aux pairs.
+#  --cloud : ajoute rclone, pour copier les téléchargements vers un stockage cloud.
 #  --build : construit les images sur le serveur au lieu de télécharger celles publiées.
 # ─────────────────────────────────────────────────────────────────────────────
 set -Eeuo pipefail
@@ -26,7 +28,7 @@ warn() { printf '%s!%s %s\n' "$Y" "$N" "$*"; }
 die()  { printf '%s✖ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 
 URL=""; ADMIN="admin"; DOWNLOADS="./data/downloads"; TORRENT_PORT="6881"; PANEL_PORT="8080"
-START=1; FORCE=0; WARP=0; BUILD=0
+START=1; FORCE=0; WARP=0; CLOUD=0; BUILD=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --url) URL="${2:?}"; shift 2 ;;
@@ -35,10 +37,11 @@ while [[ $# -gt 0 ]]; do
     --torrent-port) TORRENT_PORT="${2:?}"; shift 2 ;;
     --panel-port) PANEL_PORT="${2:?}"; shift 2 ;;
     --warp) WARP=1; shift ;;
+    --cloud) CLOUD=1; shift ;;
     --build) BUILD=1; shift ;;
     --no-start) START=0; shift ;;
     --force) FORCE=1; shift ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) die "Option inconnue : $1" ;;
   esac
 done
@@ -78,6 +81,7 @@ if [[ "$PUID" == "0" ]]; then PUID=1000; PGID=1000; warn "Exécuté en root : le
 APP_SECRET=$(rand 64)
 QBT_PASSWORD=$(rand 32)
 ADMIN_PASSWORD=$(rand 20)
+RCLONE_RC_PASS=$(rand 32)
 
 umask 077
 sed \
@@ -85,6 +89,7 @@ sed \
   -e "s|^PANEL_PORT=.*|PANEL_PORT=${PANEL_PORT}|" \
   -e "s|^APP_SECRET=.*|APP_SECRET=${APP_SECRET}|" \
   -e "s|^QBT_PASSWORD=.*|QBT_PASSWORD=${QBT_PASSWORD}|" \
+  -e "s|^RCLONE_RC_PASS=.*|RCLONE_RC_PASS=${RCLONE_RC_PASS}|" \
   -e "s|^INITIAL_ADMIN_USERNAME=.*|INITIAL_ADMIN_USERNAME=${ADMIN}|" \
   -e "s|^INITIAL_ADMIN_PASSWORD=.*|INITIAL_ADMIN_PASSWORD=${ADMIN_PASSWORD}|" \
   -e "s|^DOWNLOADS_PATH=.*|DOWNLOADS_PATH=${DOWNLOADS}|" \
@@ -92,10 +97,14 @@ sed \
   -e "s|^PGID=.*|PGID=${PGID}|" \
   -e "s|^TORRENT_PORT=.*|TORRENT_PORT=${TORRENT_PORT}|" \
   .env.example > .env
-if [[ $WARP -eq 1 ]]; then
-  # La version du client WARP n'est pas figée dans .env : elle suit les mises à jour de Nimbus
-  # (Cloudflare retire les anciennes versions de son dépôt).
-  sed -i.bak -e 's|^# COMPOSE_FILE=|COMPOSE_FILE=|' .env && rm -f .env.bak
+# Options retenues par COMPOSE_FILE : incluses par tout `docker compose …`. La version du client
+# WARP n'est pas figée dans .env : elle suit les mises à jour de Nimbus (Cloudflare retire les
+# anciennes versions de son dépôt).
+COMPOSE_FILES="docker-compose.yml"
+if [[ $WARP -eq 1 ]]; then COMPOSE_FILES+=":docker-compose.warp.yml"; fi
+if [[ $CLOUD -eq 1 ]]; then COMPOSE_FILES+=":docker-compose.rclone.yml"; fi
+if [[ "$COMPOSE_FILES" != "docker-compose.yml" ]]; then
+  sed -i.bak -e "s|^# COMPOSE_FILE=.*|COMPOSE_FILE=${COMPOSE_FILES}|" .env && rm -f .env.bak
 fi
 chmod 600 .env
 ok "Fichier .env généré (permissions 600)"
@@ -107,8 +116,16 @@ if [[ $WARP -eq 1 ]]; then
   mkdir -p data/warp data/warp-status && chmod 700 data/warp && chmod 755 data/warp-status
   ok "Option WARP activée : le trafic BitTorrent sortira par Cloudflare WARP"
 fi
+if [[ $CLOUD -eq 1 ]]; then
+  mkdir -p data/rclone && chmod 700 data/rclone
+  ok "Option cloud activée : créez un remote avec « docker compose run --rm rclone config »"
+fi
 if [[ "$(id -u)" == "0" ]]; then chown -R "$PUID:$PGID" data "$DOWNLOADS"; fi
 ok "Dossiers prêts (données : ./data, téléchargements : $DOWNLOADS)"
+
+# NIMBUS_BUILD=1 indique à scripts/update.sh de reconstruire plutôt que de télécharger.
+use_build() { grep -q '^NIMBUS_BUILD=' .env || printf 'NIMBUS_BUILD=1\n' >>.env; }
+if [[ $BUILD -eq 1 ]]; then use_build; fi
 
 if [[ $START -eq 0 ]]; then
   info "Démarrage ignoré (--no-start). Lancez : docker compose up -d"
@@ -125,6 +142,7 @@ else
     docker compose up -d
   else
     warn "Images publiées indisponibles : construction locale (quelques minutes)…"
+    use_build
     docker compose up -d --build
   fi
 fi
@@ -150,5 +168,8 @@ cat <<EOF
 
   Prochaine étape : placer un reverse proxy TLS devant 127.0.0.1:${PANEL_PORT}
   (exemples : deploy/nginx/seedbox.conf ou docker-compose.caddy.yml).
+
+  Mises à jour depuis l'interface (Paramètres › Mises à jour) : installez une fois
+  l'assistant avec ${B}sudo ./scripts/update.sh --install-service${N}
 
 EOF

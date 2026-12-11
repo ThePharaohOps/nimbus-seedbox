@@ -71,12 +71,13 @@ command with Docker.
 4. [Installation](#installation)
 5. [Going live over HTTPS](#going-live-over-https)
 6. [Privacy: WARP or VPN](#privacy-warp-or-vpn)
-7. [Configuration](#configuration)
-8. [Operations](#operations)
-9. [Security](#security)
-10. [Development](#development)
-11. [Known limitations](#known-limitations)
-12. [License](#license)
+7. [Apps and integrations](#apps-and-integrations)
+8. [Configuration](#configuration)
+9. [Operations](#operations)
+10. [Security](#security)
+11. [Development](#development)
+12. [Known limitations](#known-limitations)
+13. [License](#license)
 
 ---
 
@@ -85,17 +86,22 @@ command with Docker.
 | Area | What Nimbus offers |
 |---|---|
 | **Dashboard** | Live and 15-minute transfer rates (interactive chart, table view), activity, ratio, storage, engine status, "reduced speed" mode |
-| **Torrents** | Add magnet links or `.torrent` files (drag and drop anywhere), filters, search, sorting, bulk actions, sequential download, details panel (files and priorities, trackers, peers) |
+| **Torrents** | Add magnet links or `.torrent` files (drag and drop anywhere), filters, search, sorting, bulk actions, sequential download, details panel (files and priorities, trackers, peers), create a `.torrent` from a file or folder (and seed it right away) |
+| **Seeding rules** | Per user: stop or remove finished torrents at a ratio or after a seeding time, with a preview of the torrents affected |
+| **Speed** | Scheduler (reduced speed at set hours and days) and a maximum rate per user, shared fairly between their active torrents |
 | **Trackers** | Edit announce URLs (add, edit, remove) and bulk-replace a domain or a passkey, with a preview; passkeys are masked on screen |
 | **Files** | File browser, in-browser video and audio playback with `.srt`/`.vtt` subtitles, image viewer, text and NFO preview, resumable downloads, folders zipped on the fly (files over 4 GB supported) |
 | **Sharing** | Public links with expiry, download limits and instant revocation |
 | **RSS** | Per-user feeds, one-click download of an article, automatic rules (must / must not contain, regular expressions, smart episode filter, add paused) with a preview of the matches |
-| **Notifications** | ntfy, Discord, Telegram or JSON webhook: download complete, WARP tunnel down or restored, low disk space, sign-ins blocked after too many failures |
+| **Notifications** | Push notifications on desktop and phone, with no third-party service (everyone gets their own finished downloads); for the team, ntfy, Discord, Telegram or JSON webhook: download complete, WARP tunnel down or restored, low disk space, sign-ins blocked after too many failures, new Nimbus version |
+| **Apps** | qBittorrent-compatible API for Sonarr, Radarr, Prowlarr and the like, with personal access tokens; Prometheus metrics and a ready-to-import Grafana dashboard |
+| **Cloud** | Copies finished downloads to Google Drive, OneDrive, Dropbox, S3, SFTP… with rclone, automatically or on demand, with progress tracking |
 | **Privacy** | BitTorrent traffic through Cloudflare WARP (free) or a VPN, kill-switch, protection status visible to everyone, IP seen by peers shown to administrators |
 | **Multi-user** | Isolated spaces (each user only sees their own torrents and files), quotas, administrator / user roles |
 | **Security** | Argon2id, passkeys (Face ID, Touch ID, Windows Hello, phone, security key), TOTP two-factor authentication with recovery codes, revocable sessions, CSRF protection, strict CSP, audit log (details in [SECURITY.md](SECURITY.md)) |
 | **Interface** | English and French, switchable from the sign-in page, the user menu or the account settings (API error messages follow the chosen language); light, dark or system theme; responsive; installable app (PWA) that opens magnet links |
-| **Administration** | Account management, qBittorrent settings (limits, queueing, ratio, privacy), filterable audit log, emergency command-line tool |
+| **Administration** | Account management, qBittorrent settings (limits, queueing, ratio, privacy), filterable audit log, database backup and restore from the interface (automatic every day), emergency command-line tool |
+| **Updates** | Checks GitHub for new releases, one-click install from the interface or automatic nightly install, with a database backup and automatic rollback |
 
 ## Architecture
 
@@ -148,6 +154,7 @@ The script:
 |---|---|
 | `--url https://…` | Public URL of the panel (`PUBLIC_URL`) |
 | `--warp` | BitTorrent traffic through Cloudflare WARP: the server's IP is never exposed ([details](#warp-option-free)) |
+| `--cloud` | Adds rclone to copy downloads to cloud storage ([details](#cloud-upload-rclone)) |
 | `--downloads /mnt/disk/seedbox` | Downloads folder |
 | `--torrent-port 51413` / `--panel-port 8080` | BitTorrent and panel ports |
 | `--admin name` | Name of the first administrator |
@@ -266,8 +273,7 @@ docker exec -u 1000 nimbus-qbittorrent-1 curl -s -m 5 https://1.1.1.1 || echo "b
 docker exec nimbus-warp-1 warp-cli --accept-tos connect
 ```
 
-Updating the client: the version follows Nimbus releases (`git pull`, then
-`docker compose up -d --build`). Only pin `WARP_VERSION` in `.env` if you have to: Cloudflare
+Updating the client: the version follows Nimbus releases (see [Updating](#updating)). Only pin `WARP_VERSION` in `.env` if you have to: Cloudflare
 removes old versions from its repository, and the build then stops with the list of available
 versions.
 
@@ -281,6 +287,58 @@ docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
 For incoming connections, pick a provider that offers port forwarding (ProtonVPN, Private
 Internet Access, AirVPN…; Mullvad no longer does).
 
+## Apps and integrations
+
+### Sonarr, Radarr, Prowlarr
+
+Nimbus presents itself to these programs as a qBittorrent. In *Settings › Applications*,
+create an access token (usage "Applications"), then add a **qBittorrent** download client in
+the program:
+
+| Field | Value |
+|---|---|
+| Host / port / SSL | those of your panel (e.g. `seedbox.example.com`, `443`, SSL on) |
+| URL base | `/qbittorrent` |
+| Username | your Nimbus username |
+| Password | the token (never the account password) |
+
+The program only sees and manages this account's torrents; its categories (`tv`, `movies`…)
+become subfolders of the user's space, and additions follow the same rules as the interface
+(quota, checked links, audit log). If the program runs on another machine, map the paths
+(*Remote Path Mapping*): the *Applications* page shows the folder to use.
+
+### Prometheus metrics and Grafana
+
+An administrator creates a token with the "Metrics" usage, then Prometheus scrapes
+`https://seedbox.example.com/metrics` with it (`Authorization: Bearer …`). Example
+configuration: [`deploy/prometheus/prometheus.yml`](deploy/prometheus/prometheus.yml);
+ready-to-import dashboard: [`deploy/grafana/nimbus-dashboard.json`](deploy/grafana/nimbus-dashboard.json).
+Transfer rates, torrents by state, disk space, qBittorrent and protection status, per-user
+usage, backups, cloud uploads: numbers only, no torrent names or IP addresses.
+
+### Cloud upload (rclone)
+
+```bash
+./scripts/install.sh … --cloud            # new installation
+docker compose run --rm rclone config     # create a "remote" (Google Drive, S3, SFTP…)
+docker compose up -d
+```
+
+On an existing installation, add `RCLONE_RC_PASS=…` (a random string) to `.env`, add
+`docker-compose.rclone.yml` to `COMPOSE_FILE`, then create the `data/rclone` folder. Then pick
+the remote and folder in *Settings › Cloud*. Each download is copied to
+`<remote>:<folder>/<user>/…`, automatically when it finishes or with *Upload to cloud* in a
+torrent's menu. Files stay on the seedbox (seeding rules decide when they are removed). rclone
+is only reachable by the panel, with a password, and only sees the downloads read-only.
+
+### Push notifications
+
+In *Settings › Notifications*, everyone can turn on notifications for their device (desktop,
+Android; on iPhone and iPad, from the app added to the Home Screen). Each user gets their own
+finished downloads; administrators can also receive server alerts. No third-party account:
+messages are end-to-end encrypted for the device (Web Push, RFC 8291) and the panel must be
+served over HTTPS.
+
 ## Configuration
 
 All variables live in `.env` (commented template: `.env.example`).
@@ -290,6 +348,8 @@ All variables live in `.env` (commented template: `.env.example`).
 | `PUBLIC_URL` | — | Exact public URL (CSRF, `Secure` cookies, share links, passkeys) |
 | `APP_NAME` | `Nimbus` | Displayed name (white label) |
 | `NIMBUS_VERSION` | `latest` | Version of the published images (e.g. `1.2.0` to pin it) |
+| `NIMBUS_BUILD` | — | `1`: the update assistant rebuilds the images on the server instead of downloading them (set by `install.sh --build`) |
+| `UPDATE_REPO` | `ThePharaohOps/nimbus-seedbox` | GitHub repository checked for new versions (a fork, for instance) |
 | `PANEL_BIND` / `PANEL_PORT` | `127.0.0.1` / `8080` | Panel listening address on the host |
 | `APP_SECRET` | generated | Master key: encrypts 2FA secrets and share tokens |
 | `QBT_USERNAME` / `QBT_PASSWORD` | `nimbus` / generated | Internal panel → qBittorrent account |
@@ -297,7 +357,8 @@ All variables live in `.env` (commented template: `.env.example`).
 | `DOWNLOADS_PATH` | `./data/downloads` | Downloads folder on the host |
 | `PUID` / `PGID` | your UID / GID | Owner of the files |
 | `TORRENT_PORT` / `TORRENT_BIND_IP` | `6881` / `0.0.0.0` | Incoming BitTorrent port and listening address on the host (no effect with WARP or VPN) |
-| `COMPOSE_FILE` | — | `docker-compose.yml:docker-compose.warp.yml` to keep WARP always on |
+| `COMPOSE_FILE` | — | Options included by every `docker compose …`: `docker-compose.yml:docker-compose.warp.yml` (WARP), `…:docker-compose.rclone.yml` (cloud) |
+| `RCLONE_RC_PASS` | generated | Password of the rclone API (cloud option), reachable by the panel only |
 | `WARP_VERSION` | `2026.9.3927.0` | Cloudflare WARP client version |
 | `SESSION_IDLE_HOURS` / `SESSION_MAX_DAYS` | `24` / `7` | Session expiry (inactivity / absolute lifetime) |
 | `SHARES_ENABLED` | `true` | Enables public share links |
@@ -305,11 +366,13 @@ All variables live in `.env` (commented template: `.env.example`).
 | `TRUST_PROXY` | `loopback,uniquelocal` | Trusted proxies for `X-Forwarded-For` |
 | `LOG_LEVEL` | `info` | Log verbosity |
 
-The `PRIVACY_MODE`, `WARP_STATUS_FILE` and `QBT_NETWORK_INTERFACE` variables are set by
-`docker-compose.warp.yml` and `docker-compose.vpn.yml`: no need to fill them in.
+The `PRIVACY_MODE`, `WARP_STATUS_FILE`, `QBT_NETWORK_INTERFACE`, `RCLONE_URL` and `RCLONE_PASS`
+variables are set by `docker-compose.warp.yml`, `docker-compose.vpn.yml` and
+`docker-compose.rclone.yml`: no need to fill them in.
 
-> **Changing `APP_SECRET`** makes existing 2FA secrets and share links unreadable. Keep it
-> safe along with your backups.
+> **Changing `APP_SECRET`** makes existing 2FA secrets, share links and notification settings
+> unreadable, and unsubscribes devices from push notifications. Keep it safe along with your
+> backups.
 
 ## Operations
 
@@ -331,9 +394,40 @@ docker compose exec app node server/dist/cli.js disable-2fa alice      # lost ph
 docker compose exec app node server/dist/cli.js create-user bob --admin
 docker compose exec app node server/dist/cli.js enable-user alice
 docker compose exec app node server/dist/cli.js delete-user bob          # account without files
+docker compose exec app node server/dist/cli.js backup                   # database backup
+docker compose exec app node server/dist/cli.js restore <backup>         # then docker compose restart app
 ```
 
 ### Updating
+
+**From the interface.** *Settings › Updates* shows the installed version, checks GitHub twice
+a day for a new release (only the server's IP address is sent, and it can be turned off) and
+notifies administrators. To install updates with one click, set up the update assistant once
+on the server, from the Nimbus folder:
+
+```bash
+sudo ./scripts/update.sh --install-service     # remove: sudo ./scripts/update.sh --uninstall-service
+```
+
+It adds three systemd units: `nimbus-update.path` starts the assistant as soon as an
+administrator clicks *Update now*, and `nimbus-update.timer` runs it every night around 4 a.m.
+(it only installs something if *Install automatically* is on). The assistant runs on the host,
+as the owner of the Nimbus folder: the panel itself is never given access to Docker. Without
+systemd (NAS…), a cron job does the same: `* * * * * /path/to/nimbus/scripts/update.sh --service`.
+
+**From a terminal.** `./scripts/update.sh` installs the latest release right away
+(`./scripts/update.sh --check` only tells you whether there is one). Each update:
+
+1. backs up the database to `data/app/backups/` (the 5 most recent are kept);
+2. moves the configuration files to the release tag (`git fetch` and fast-forward only: it
+   stops if you changed tracked files locally);
+3. downloads the new images (or rebuilds them when `NIMBUS_BUILD=1`), with nothing stopped yet;
+4. stops qBittorrent cleanly and restarts the containers;
+5. waits until the panel answers with the new version.
+
+If step 4 or 5 fails, the previous version (files and images) is brought back automatically,
+and *Settings › Updates* shows what happened along with the full log. A version that failed is
+not retried automatically. The equivalent manual steps are still:
 
 ```bash
 git pull                                 # new Nimbus version (configuration files)
@@ -348,14 +442,24 @@ yourself, replace the last line with `docker compose up -d --build`. See the
 
 ### Backups
 
-The data to back up lives in `./data/app` (accounts, sessions, shares, audit),
-`./data/qbittorrent` (torrent state), `./data/warp` (WARP device, optional) and the `.env`
-file. The SQLite database runs in WAL mode. To take a consistent live copy:
+**From the interface.** *Settings › Backups* (administrators) takes a consistent copy of the
+database (accounts, settings, tokens, rules, audit log) in one click, and automatically every
+day (the 7 most recent are kept, adjustable). A backup can be downloaded or restored after
+confirming your password; a previously downloaded file can be restored too. Restoring first
+backs up the current database, then restarts the panel: everyone has to sign in again.
+
+**From a terminal**, same thing:
 
 ```bash
-docker compose exec app node -e "new (require('node:sqlite').DatabaseSync)('/data/nimbus.db').exec(\"VACUUM INTO '/data/backup.db'\")"
-chmod 600 data/app/backup.db   # it contains the password hashes
+docker compose exec app node server/dist/cli.js backup             # data/app/backups/nimbus-manual-<version>-<date>.db
+docker compose exec app node server/dist/cli.js restore <backup>   # backup name or file path
+docker compose restart app                                         # applies the restore
 ```
+
+Backups are only readable by their owner (they contain password hashes and secrets encrypted
+with `APP_SECRET`). A database backup does not include files: for a full backup, add
+`./data/qbittorrent` (torrent state), `./data/warp` and `./data/rclone` (optional), the `.env`
+file and the downloads folder.
 
 ### Checking an installation
 
@@ -398,7 +502,7 @@ npm run dev                           # API on :8080, interface on http://localh
 | Command | Effect |
 |---|---|
 | `npm run dev` | API (hot reload, TypeScript run natively by Node) and interface (Vite) |
-| `npm test` | 153 tests: RFC 6238 vectors, WebAuthn passkeys (software authenticator, tampering attempts), Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, API integration (authentication, 2FA, CSRF, isolation, shares) |
+| `npm test` | 286 tests: RFC 6238 and RFC 8291 (Web Push encryption) vectors, WebAuthn passkeys (software authenticator, tampering attempts), Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, update checks and the update assistant (success, rollback, diverged repository), qBittorrent-compatible API, backup and restore, seeding rules, rate sharing, cloud uploads, Prometheus metrics, API integration (authentication, 2FA, CSRF, isolation, shares) |
 | `npm run typecheck` | Strict TypeScript check of the server and the interface |
 | `npm run format:check` | Formatting check (Prettier) |
 | `npm run build` | Production build (interface + server) |
@@ -409,9 +513,12 @@ Docker images on every push and pull request.
 ```
 nimbus/
 ├── server/src/
-│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin
-│   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, privacy, sessions, files…
-│   ├── lib/           password (Argon2id), totp, webauthn + cbor, crypto (AES-GCM), zip (ZIP64), http-file
+│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin, updates, backups, cloud,
+│   │                  push, seeding, torrent-creator, api-tokens, qbittorrent-compat, metrics
+│   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, push, cloud + rclone, backups,
+│   │                  seeding-rules, speed-limiter, privacy, sessions, updates, files…
+│   ├── lib/           password (Argon2id), totp, webauthn + cbor, web-push, crypto (AES-GCM), zip (ZIP64),
+│   │                  prometheus, http-file
 │   ├── plugins/       security (CSP, CSRF), auth (sessions, guards)
 │   ├── cli.ts         admin tool + qBittorrent.conf preparation
 │   └── index.ts       startup
@@ -423,9 +530,11 @@ nimbus/
 ├── deploy/
 │   ├── nginx/         vhosts (direct access and behind Cloudflare)
 │   ├── caddy/         Caddyfile (automatic HTTPS)
+│   ├── prometheus/    example configuration (metrics)
+│   ├── grafana/       ready-to-import dashboard
 │   └── warp/          Cloudflare WARP container (official client, kill-switch)
 ├── docs/              logo, artwork and screenshots
-├── scripts/           install.sh, smoke-test.mjs, dev.mjs
+├── scripts/           install.sh, update.sh, smoke-test.mjs, dev.mjs
 ├── Dockerfile
 └── docker-compose*.yml
 ```
@@ -441,6 +550,10 @@ nimbus/
 - In-browser playback depends on the codecs your browser supports: H.264/AAC in MP4 or MKV
   works everywhere, HEVC or DTS rarely. The "Download" button is always there for VLC or
   mpv.
+- The qBittorrent-compatible API covers what Sonarr, Radarr, Prowlarr and similar programs use,
+  not the whole qBittorrent API.
+- Cloud upload copies files without removing them from the seedbox; a copy interrupted by an
+  rclone restart has to be started again (files already copied are skipped).
 - With WARP, no incoming connections are possible: qBittorrent shows up as "firewalled"
   and seeds less than with a port-forwarding VPN. Check WARP's terms of use regarding
   peer-to-peer traffic on your side.

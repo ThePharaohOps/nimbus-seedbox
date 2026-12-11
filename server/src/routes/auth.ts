@@ -13,7 +13,7 @@ import {
   otpauthUri,
   verifyTotp,
 } from '../lib/totp.ts';
-import { clearSessionCookie, currentUser, requireUser, setSessionCookie } from '../plugins/auth.ts';
+import { clearSessionCookie, confirmPassword, currentUser, requireUser, setSessionCookie } from '../plugins/auth.ts';
 import { toPublicUser, type UserRow } from '../services/users.ts';
 
 const LoginBody = z.object({
@@ -264,10 +264,7 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
   });
 
   app.post('/2fa/disable', { preHandler: requireUser(), config: authLimit }, async (request) => {
-    const { password } = parse(ConfirmBody, request.body);
-    const user = users.findById(currentUser(request).id)!;
-    if (!(await verifyPassword(password, user.password_hash)))
-      throw badRequest('Mot de passe incorrect', 'INVALID_PASSWORD');
+    const user = await confirmPassword(ctx, request, parse(ConfirmBody, request.body).password);
     transaction(ctx.db, () => {
       users.update(user.id, { totp_secret: null, totp_pending_secret: null, totp_last_step: 0 });
       users.replaceRecoveryCodes(user.id, []);
@@ -277,11 +274,8 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext): Promise
   });
 
   app.post('/2fa/recovery-codes', { preHandler: requireUser(), config: authLimit }, async (request) => {
-    const { password } = parse(ConfirmBody, request.body);
-    const user = users.findById(currentUser(request).id)!;
+    const user = await confirmPassword(ctx, request, parse(ConfirmBody, request.body).password);
     if (!user.totp_secret) throw badRequest('La double authentification n’est pas activée');
-    if (!(await verifyPassword(password, user.password_hash)))
-      throw badRequest('Mot de passe incorrect', 'INVALID_PASSWORD');
     const recoveryCodes = generateRecoveryCodes();
     users.replaceRecoveryCodes(user.id, recoveryCodes.map(hashRecoveryCode));
     audit.record({

@@ -1,6 +1,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   ArrowDownUp,
+  ArrowUpCircle,
+  DatabaseBackup,
   FileX,
   Fingerprint,
   KeyRound,
@@ -41,6 +43,8 @@ const ACTIONS: Record<string, { icon: LucideIcon; alert?: boolean }> = {
   'auth.session_revoked': { icon: LogOut },
   'auth.passkey_added': { icon: Fingerprint },
   'auth.passkey_removed': { icon: Fingerprint },
+  'auth.token_created': { icon: KeyRound },
+  'auth.token_revoked': { icon: KeyRound },
   'user.created': { icon: UserCog },
   'user.updated': { icon: UserCog },
   'user.deleted': { icon: UserCog, alert: true },
@@ -58,9 +62,32 @@ const ACTIONS: Record<string, { icon: LucideIcon; alert?: boolean }> = {
   'rss.feed_removed': { icon: Rss },
   'rss.rule_saved': { icon: Rss },
   'rss.rule_removed': { icon: Rss },
+  'settings.updates_updated': { icon: Settings },
+  'settings.seeding_updated': { icon: Settings },
+  'settings.backups_updated': { icon: Settings },
+  'settings.cloud_updated': { icon: Settings },
+  'backup.created': { icon: DatabaseBackup },
+  'backup.deleted': { icon: DatabaseBackup },
+  'backup.downloaded': { icon: DatabaseBackup, alert: true },
+  'backup.restored': { icon: DatabaseBackup, alert: true },
+  'update.requested': { icon: ArrowUpCircle },
+  'update.installed': { icon: ArrowUpCircle },
+  'update.failed': { icon: ArrowUpCircle, alert: true },
 };
 
-const FILTERS = ['', 'auth.', 'auth.login_failed', 'user.', 'torrent.', 'file.', 'share.', 'rss.', 'settings.'];
+const FILTERS = [
+  '',
+  'auth.',
+  'auth.login_failed',
+  'user.',
+  'torrent.',
+  'file.',
+  'share.',
+  'rss.',
+  'settings.',
+  'update.',
+  'backup.',
+];
 
 const messages = defineMessages({
   fr: {
@@ -76,6 +103,8 @@ const messages = defineMessages({
       'auth.session_revoked': 'Session révoquée',
       'auth.passkey_added': 'Passkey ajoutée',
       'auth.passkey_removed': 'Passkey supprimée',
+      'auth.token_created': 'Jeton d’accès créé',
+      'auth.token_revoked': 'Jeton d’accès révoqué',
       'user.created': 'Utilisateur créé',
       'user.updated': 'Utilisateur modifié',
       'user.deleted': 'Utilisateur supprimé',
@@ -93,6 +122,17 @@ const messages = defineMessages({
       'rss.feed_removed': 'Flux RSS supprimé',
       'rss.rule_saved': 'Règle RSS enregistrée',
       'rss.rule_removed': 'Règle RSS supprimée',
+      'settings.updates_updated': 'Réglages de mise à jour modifiés',
+      'settings.seeding_updated': 'Règle de partage modifiée',
+      'settings.backups_updated': 'Réglages des sauvegardes modifiés',
+      'settings.cloud_updated': 'Réglages de l’envoi vers le cloud modifiés',
+      'backup.created': 'Sauvegarde créée',
+      'backup.deleted': 'Sauvegarde supprimée',
+      'backup.downloaded': 'Sauvegarde téléchargée',
+      'backup.restored': 'Base restaurée',
+      'update.requested': 'Mise à jour demandée',
+      'update.installed': 'Mise à jour installée',
+      'update.failed': 'Mise à jour échouée',
     } as Record<string, string>,
     filters: {
       '': 'Tous les évènements',
@@ -104,13 +144,28 @@ const messages = defineMessages({
       'share.': 'Partages',
       'rss.': 'RSS',
       'settings.': 'Réglages',
+      'update.': 'Mises à jour',
+      'backup.': 'Sauvegardes',
     } as Record<string, string>,
     withTotp: 'avec double authentification',
     withRecovery: 'avec un code de secours',
     withPassword: 'par mot de passe',
     withPasskey: 'avec une passkey',
     wrongPasskey: 'passkey refusée',
+    wrongToken: 'jeton refusé (application)',
+    scopes: { torrents: 'applications', metrics: 'métriques' } as Record<string, string>,
+    viaApi: ', via une application',
+    viaRss: ', via RSS',
+    viaRule: ', règle de partage',
+    viaCreator: ', créé sur la seedbox',
     synced: 'synchronisée',
+    fromVersion: (v: string) => `depuis la version ${v}`,
+    rolledBack: 'version précédente rétablie',
+    failedStep: (step: string) => `étape : ${step}`,
+    autoCheck: (on: boolean) => `vérification ${on ? 'activée' : 'désactivée'}`,
+    autoInstall: (on: boolean) => `installation automatique ${on ? 'activée' : 'désactivée'}`,
+    cloudAuto: ', envoi automatique',
+    noDestination: 'aucune destination',
     wrong2fa: 'code 2FA incorrect',
     accountDisabled: 'compte désactivé',
     wrongPassword: 'mot de passe incorrect',
@@ -142,6 +197,8 @@ const messages = defineMessages({
       'auth.session_revoked': 'Session revoked',
       'auth.passkey_added': 'Passkey added',
       'auth.passkey_removed': 'Passkey removed',
+      'auth.token_created': 'Access token created',
+      'auth.token_revoked': 'Access token revoked',
       'user.created': 'User created',
       'user.updated': 'User updated',
       'user.deleted': 'User deleted',
@@ -159,6 +216,17 @@ const messages = defineMessages({
       'rss.feed_removed': 'RSS feed removed',
       'rss.rule_saved': 'RSS rule saved',
       'rss.rule_removed': 'RSS rule removed',
+      'settings.updates_updated': 'Update settings changed',
+      'settings.seeding_updated': 'Seeding rule changed',
+      'settings.backups_updated': 'Backup settings changed',
+      'settings.cloud_updated': 'Cloud upload settings changed',
+      'backup.created': 'Backup created',
+      'backup.deleted': 'Backup deleted',
+      'backup.downloaded': 'Backup downloaded',
+      'backup.restored': 'Database restored',
+      'update.requested': 'Update requested',
+      'update.installed': 'Update installed',
+      'update.failed': 'Update failed',
     },
     filters: {
       '': 'All events',
@@ -170,13 +238,28 @@ const messages = defineMessages({
       'share.': 'Shares',
       'rss.': 'RSS',
       'settings.': 'Settings',
+      'update.': 'Updates',
+      'backup.': 'Backups',
     },
     withTotp: 'with two-factor authentication',
     withRecovery: 'with a recovery code',
     withPassword: 'with a password',
     withPasskey: 'with a passkey',
     wrongPasskey: 'passkey rejected',
+    wrongToken: 'token rejected (application)',
+    scopes: { torrents: 'applications', metrics: 'metrics' } as Record<string, string>,
+    viaApi: ', via an application',
+    viaRss: ', via RSS',
+    viaRule: ', seeding rule',
+    viaCreator: ', created on the seedbox',
     synced: 'synced',
+    fromVersion: (v: string) => `from version ${v}`,
+    rolledBack: 'previous version restored',
+    failedStep: (step: string) => `step: ${step}`,
+    autoCheck: (on: boolean) => `checking ${on ? 'on' : 'off'}`,
+    autoInstall: (on: boolean) => `automatic install ${on ? 'on' : 'off'}`,
+    cloudAuto: ', automatic upload',
+    noDestination: 'no destination',
     wrong2fa: 'wrong 2FA code',
     accountDisabled: 'account disabled',
     wrongPassword: 'wrong password',
@@ -215,11 +298,16 @@ function describe(entry: AuditEntry): string | null {
         ? t.accountDisabled
         : d.reason === 'passkey'
           ? t.wrongPasskey
-          : t.wrongPassword;
+          : d.reason === 'token'
+            ? t.wrongToken
+            : t.wrongPassword;
   if (entry.action === 'auth.passkey_added') return d.synced ? t.synced : null;
-  if (entry.action === 'torrent.added') return t.torrents(Number(d.count ?? 1));
+  if (entry.action === 'auth.token_created' && Array.isArray(d.scopes))
+    return (d.scopes as string[]).map((scope) => t.scopes[scope] ?? scope).join(', ');
+  const via = { api: t.viaApi, rss: t.viaRss, rule: t.viaRule, creator: t.viaCreator }[String(d.source)] ?? '';
+  if (entry.action === 'torrent.added') return `${t.torrents(Number(d.count ?? 1))}${via}`;
   if (entry.action === 'torrent.deleted')
-    return `${t.torrents(Number(d.count ?? 1))}${d.deleteFiles ? t.filesDeleted : ''}`;
+    return `${t.torrents(Number(d.count ?? 1))}${d.deleteFiles ? t.filesDeleted : ''}${via}`;
   if (entry.action === 'torrent.trackers_updated') {
     const parts = [
       d.added ? t.added(Number(d.added)) : null,
@@ -233,6 +321,20 @@ function describe(entry: AuditEntry): string | null {
   }
   if (entry.action === 'user.updated' && Array.isArray(d.changes)) return (d.changes as string[]).join(', ');
   if (entry.action === 'settings.updated' && Array.isArray(d.keys)) return (d.keys as string[]).join(', ');
+  if (entry.action === 'settings.updates_updated')
+    return `${t.autoCheck(Boolean(d.check))}, ${t.autoInstall(Boolean(d.auto))}`;
+  if (entry.action === 'settings.cloud_updated') {
+    if (typeof d.remote !== 'string') return t.noDestination;
+    return `${d.remote}:${String(d.folder ?? '')}${d.auto ? t.cloudAuto : ''}`;
+  }
+  if (entry.action.startsWith('update.')) {
+    const parts = [
+      typeof d.from === 'string' && d.from !== entry.target ? t.fromVersion(d.from) : null,
+      d.state === 'rolled-back' ? t.rolledBack : null,
+      typeof d.step === 'string' ? t.failedStep(d.step) : null,
+    ].filter(Boolean);
+    return parts.join(', ') || null;
+  }
   return null;
 }
 

@@ -12,15 +12,25 @@ import { webManifest } from './lib/manifest.ts';
 import { registerAuth } from './plugins/auth.ts';
 import { registerSecurity } from './plugins/security.ts';
 import { adminRoutes, metaRoutes } from './routes/admin.ts';
+import { apiTokenRoutes } from './routes/api-tokens.ts';
+import { backupRoutes } from './routes/backups.ts';
+import { cloudRoutes } from './routes/cloud.ts';
+import { updateRoutes } from './routes/updates.ts';
 import { authRoutes } from './routes/auth.ts';
+import { metricsRoutes } from './routes/metrics.ts';
 import { passkeyRoutes } from './routes/passkeys.ts';
+import { pushRoutes } from './routes/push.ts';
+import { COMPAT_PREFIX, qbittorrentCompatRoutes } from './routes/qbittorrent-compat.ts';
 import { fileRoutes } from './routes/files.ts';
 import { shareRoutes } from './routes/shares.ts';
 import { statsRoutes } from './routes/stats.ts';
 import { rssRoutes } from './routes/rss.ts';
+import { seedingRoutes } from './routes/seeding.ts';
+import { torrentCreatorRoutes } from './routes/torrent-creator.ts';
 import { torrentRoutes } from './routes/torrents.ts';
 import { userRoutes } from './routes/users.ts';
 import { QbtError } from './services/qbittorrent.ts';
+import { RcloneError } from './services/rclone.ts';
 
 /** Masque les jetons de partage dans les journaux. */
 const maskUrl = (url: string) => url.replace(/(\/s(?:hares)?\/)[A-Za-z0-9_-]{20,}/g, '$1***');
@@ -70,6 +80,10 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       if (error.status === 404) return send(404, 'NOT_FOUND', 'Torrent introuvable');
       return send(502, 'QBITTORRENT_ERROR', `qBittorrent : ${error.message}`);
     }
+    if (error instanceof RcloneError) {
+      request.log.warn({ reason: error.message, status: error.status }, 'Erreur rclone');
+      return send(502, 'RCLONE_ERROR', `rclone : ${error.message}`);
+    }
     const err = error as { statusCode?: number; code?: string; message?: string };
     if (err.statusCode === 429) return send(429, 'RATE_LIMITED', 'Trop de requêtes : patientez un instant.');
     if (err.statusCode === 413 || err.code === 'FST_REQ_FILE_TOO_LARGE') {
@@ -116,16 +130,29 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       await api.register(async (scope) => metaRoutes(scope, ctx));
       await api.register(async (scope) => authRoutes(scope, ctx), { prefix: '/auth' });
       await api.register(async (scope) => passkeyRoutes(scope, ctx), { prefix: '/auth' });
+      await api.register(async (scope) => apiTokenRoutes(scope, ctx), { prefix: '/auth/tokens' });
       await api.register(async (scope) => userRoutes(scope, ctx), { prefix: '/users' });
       await api.register(async (scope) => torrentRoutes(scope, ctx), { prefix: '/torrents' });
+      await api.register(async (scope) => torrentCreatorRoutes(scope, ctx), { prefix: '/torrent-creator' });
       await api.register(async (scope) => fileRoutes(scope, ctx), { prefix: '/files' });
       await api.register(async (scope) => rssRoutes(scope, ctx), { prefix: '/rss' });
+      await api.register(async (scope) => seedingRoutes(scope, ctx), { prefix: '/seeding' });
+      await api.register(async (scope) => cloudRoutes(scope, ctx), { prefix: '/cloud' });
+      await api.register(async (scope) => pushRoutes(scope, ctx), { prefix: '/push' });
       await api.register(async (scope) => statsRoutes(scope, ctx));
       await api.register(async (scope) => shareRoutes(scope, ctx));
       await api.register(async (scope) => adminRoutes(scope, ctx), { prefix: '/admin' });
+      await api.register(async (scope) => updateRoutes(scope, ctx), { prefix: '/admin/updates' });
+      await api.register(async (scope) => backupRoutes(scope, ctx), { prefix: '/admin/backups' });
     },
     { prefix: '/api' },
   );
+
+  // API compatible qBittorrent (Sonarr, Radarr, Prowlarr…), authentifiée par jeton d'accès.
+  await app.register(async (scope) => qbittorrentCompatRoutes(scope, ctx), { prefix: `${COMPAT_PREFIX}/api/v2` });
+
+  // Métriques Prometheus, authentifiées par jeton d'accès.
+  await app.register(async (scope) => metricsRoutes(scope, ctx));
 
   // Manifeste de l'application installable (public : nécessaire dès la page de connexion).
   const manifest = JSON.stringify(webManifest(ctx.config.appName));
@@ -151,7 +178,12 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
   }
 
   app.setNotFoundHandler((request, reply) => {
-    const isPage = (request.method === 'GET' || request.method === 'HEAD') && !request.url.startsWith('/api/');
+    // Un fichier d'/assets absent (onglet resté sur une ancienne version) reçoit une vraie 404 :
+    // renvoyer la page d'accueil à la place casserait le chargement du module côté navigateur.
+    const isPage =
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      !request.url.startsWith('/api/') &&
+      !request.url.startsWith('/assets/');
     if (isPage && hasWeb) {
       return reply.header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').sendFile('index.html');
     }

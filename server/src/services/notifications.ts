@@ -3,11 +3,14 @@ import type { Database } from '../db.ts';
 import { badRequest } from '../errors.ts';
 import type { SecretBox } from '../lib/crypto.ts';
 import type { Lang } from '../lib/i18n.ts';
+import type { PushAudience, PushService } from './push.ts';
 
 /**
  * Notifications envoyées par le serveur (ntfy, Discord, Telegram ou webhook JSON) :
  * téléchargement terminé, tunnel WARP/VPN coupé puis rétabli, espace disque faible,
- * connexions bloquées après trop d'échecs.
+ * connexions bloquées après trop d'échecs, nouvelle version et résultat d'une mise à jour.
+ * Chaque évènement part aussi en notification push vers les appareils abonnés (PushService) :
+ * la fin d'un téléchargement à son propriétaire, les alertes du serveur aux administrateurs.
  *
  * Les réglages (qui contiennent des jetons : URL de webhook Discord, jeton de bot Telegram…)
  * sont chiffrés en base avec la clé dérivée d'APP_SECRET. Un envoi qui échoue est journalisé
@@ -17,7 +20,7 @@ import type { Lang } from '../lib/i18n.ts';
 export const CHANNELS = ['ntfy', 'discord', 'telegram', 'webhook'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export const EVENTS = ['torrentCompleted', 'tunnel', 'diskLow', 'loginBlocked'] as const;
+export const EVENTS = ['torrentCompleted', 'tunnel', 'diskLow', 'loginBlocked', 'updates'] as const;
 
 /** État du tunnel WARP : actif, coupé, ou inconnu (le conteneur ne donne plus de nouvelles). */
 export type TunnelState = 'up' | 'down' | 'unknown';
@@ -64,6 +67,15 @@ interface Message {
   body: string;
 }
 
+/** Page de l'interface ouverte depuis une notification push. */
+const LINKS: Record<NotificationEvent, string> = {
+  torrentCompleted: '/torrents',
+  tunnel: '/',
+  diskLow: '/files',
+  loginBlocked: '/settings/audit',
+  updates: '/settings/updates',
+};
+
 const SETTINGS_KEY = 'notifications';
 const SEND_TIMEOUT_MS = 10_000;
 const COMPLETED_BATCH_MS = 15_000;
@@ -76,7 +88,7 @@ const DEFAULTS: NotificationSettings = {
   url: '',
   token: '',
   chatId: '',
-  events: { torrentCompleted: true, tunnel: true, diskLow: true, loginBlocked: true },
+  events: { torrentCompleted: true, tunnel: true, diskLow: true, loginBlocked: true, updates: true },
   diskThreshold: 10,
   lang: 'fr',
 };
@@ -99,6 +111,16 @@ const TEXT = {
     loginBlocked: 'Connexions bloquées',
     loginBlockedBody: (ip: string, user: string | null) =>
       `Trop d’échecs de connexion depuis ${ip}${user ? ` (compte « ${user} »)` : ''} : nouvelles tentatives bloquées 15 minutes.`,
+    updateAvailable: (version: string) => `Version ${version} disponible`,
+    updateAvailableBody: (url: string) =>
+      `Une nouvelle version est publiée. Notes de version et installation : Paramètres › Mises à jour.${url ? `\n${url}` : ''}`,
+    updateInstalled: (version: string) => `Mis à jour vers la version ${version}`,
+    updateInstalledBody: (from: string) => `La mise à jour depuis la version ${from} s’est bien passée.`,
+    updateFailed: 'Échec de la mise à jour',
+    updateFailedBody: (to: string, from: string, rolledBack: boolean) =>
+      rolledBack
+        ? `La version ${to} n’a pas démarré correctement : retour automatique à la version ${from}. Détails : Paramètres › Mises à jour.`
+        : `L’installation de la version ${to} a échoué. Détails : Paramètres › Mises à jour.`,
     test: 'Notification de test',
     testBody: (app: string) => `Les notifications de ${app} fonctionnent.`,
     units: ['o', 'Ko', 'Mo', 'Go', 'To', 'Po'],
@@ -120,11 +142,23 @@ const TEXT = {
     loginBlocked: 'Sign-ins blocked',
     loginBlockedBody: (ip: string, user: string | null) =>
       `Too many failed sign-ins from ${ip}${user ? ` (account “${user}”)` : ''}: new attempts are blocked for 15 minutes.`,
+    updateAvailable: (version: string) => `Version ${version} available`,
+    updateAvailableBody: (url: string) =>
+      `A new version has been released. Release notes and installation: Settings › Updates.${url ? `\n${url}` : ''}`,
+    updateInstalled: (version: string) => `Updated to version ${version}`,
+    updateInstalledBody: (from: string) => `The update from version ${from} went fine.`,
+    updateFailed: 'Update failed',
+    updateFailedBody: (to: string, from: string, rolledBack: boolean) =>
+      rolledBack
+        ? `Version ${to} did not start properly: automatically rolled back to version ${from}. Details: Settings › Updates.`
+        : `Installing version ${to} failed. Details: Settings › Updates.`,
     test: 'Test notification',
     testBody: (app: string) => `${app} notifications are working.`,
     units: ['B', 'KB', 'MB', 'GB', 'TB', 'PB'],
   },
 } satisfies Record<Lang, unknown>;
+
+type Text = (typeof TEXT)[Lang];
 
 function formatBytes(bytes: number, lang: Lang): string {
   const units = TEXT[lang].units;
@@ -186,19 +220,22 @@ export class NotificationService {
   readonly #db: Database;
   readonly #box: SecretBox;
   readonly #appName: string;
+  readonly #push: PushService | null;
   #settings: NotificationSettings;
   #log: FastifyBaseLogger | null = null;
-  #completed: string[] = [];
+  /** Torrents terminés en attente d'envoi groupé, avec leur propriétaire. */
+  #completed: { name: string; owner: string | null }[] = [];
   #completedTimer: NodeJS.Timeout | null = null;
   #monitor: NodeJS.Timeout | null = null;
   #tunnel: TunnelState | null = null;
   #diskAlerted = false;
   #ticks = 0;
 
-  constructor(db: Database, box: SecretBox, appName: string) {
+  constructor(db: Database, box: SecretBox, appName: string, push: PushService | null = null) {
     this.#db = db;
     this.#box = box;
     this.#appName = appName;
+    this.#push = push;
     this.#settings = this.#load();
   }
 
@@ -269,32 +306,58 @@ export class NotificationService {
 
   // --- Évènements ----------------------------------------------------------------------
 
-  /** Torrent terminé : regroupés sur quelques secondes pour éviter une rafale de messages. */
-  torrentCompleted(name: string): void {
-    if (!this.enabled || !this.#settings.events.torrentCompleted) return;
-    this.#completed.push(name);
+  /**
+   * Torrent terminé : regroupés sur quelques secondes pour éviter une rafale de messages.
+   * `owner` : utilisateur du panneau à qui il appartient (notification push).
+   */
+  torrentCompleted(name: string, owner: string | null = null): void {
+    this.#completed.push({ name, owner });
     this.#completedTimer ??= setTimeout(() => this.#flushCompleted(), COMPLETED_BATCH_MS);
     this.#completedTimer.unref();
   }
 
   #flushCompleted(): void {
-    const names = this.#completed;
+    const completed = this.#completed;
     this.#completed = [];
     this.#completedTimer = null;
-    if (names.length === 0) return;
-    const t = TEXT[this.#settings.lang];
-    const shown = names.slice(0, 10).map((name) => (names.length > 1 ? `• ${name}` : name));
-    if (names.length > shown.length) shown.push(t.more(names.length - shown.length));
-    this.#dispatch({
-      title: names.length > 1 ? t.completedMany(names.length) : t.completedOne,
-      body: shown.join('\n'),
-    });
+    if (completed.length === 0) return;
+    const message = (t: Text, names: string[]): Message => {
+      const shown = names.slice(0, 10).map((name) => (names.length > 1 ? `• ${name}` : name));
+      if (names.length > shown.length) shown.push(t.more(names.length - shown.length));
+      return { title: names.length > 1 ? t.completedMany(names.length) : t.completedOne, body: shown.join('\n') };
+    };
+    if (this.enabled && this.#settings.events.torrentCompleted) {
+      this.#dispatch(
+        message(
+          TEXT[this.#settings.lang],
+          completed.map((c) => c.name),
+        ),
+      );
+    }
+    // Push : chacun ne reçoit que ses propres torrents.
+    for (const [owner, items] of Map.groupBy(completed, (c) => c.owner)) {
+      if (owner === null) continue;
+      const names = items.map((c) => c.name);
+      this.#pushTo({ username: owner }, 'torrentCompleted', (t) => message(t, names));
+    }
   }
 
   loginBlocked(ip: string, username: string | null): void {
-    if (!this.enabled || !this.#settings.events.loginBlocked) return;
-    const t = TEXT[this.#settings.lang];
-    this.#dispatch({ title: t.loginBlocked, body: t.loginBlockedBody(ip, username) });
+    this.#emit('loginBlocked', (t) => ({ title: t.loginBlocked, body: t.loginBlockedBody(ip, username) }));
+  }
+
+  updateAvailable(version: string, url: string): void {
+    this.#emit('updates', (t) => ({ title: t.updateAvailable(version), body: t.updateAvailableBody(url) }));
+  }
+
+  updateFinished(run: { state: string; from: string | null; to: string | null }): void {
+    const from = run.from ?? '?';
+    const to = run.to ?? '?';
+    this.#emit('updates', (t) =>
+      run.state === 'success'
+        ? { title: t.updateInstalled(to), body: t.updateInstalledBody(from) }
+        : { title: t.updateFailed, body: t.updateFailedBody(to, from, run.state === 'rolled-back') },
+    );
   }
 
   /**
@@ -337,12 +400,10 @@ export class NotificationService {
     const previous = this.#tunnel;
     this.#tunnel = state;
     if (previous === null || previous === state) return;
-    if (!this.enabled || !this.#settings.events.tunnel) return;
-    const t = TEXT[this.#settings.lang];
-    if (state === 'up') this.#dispatch({ title: t.tunnelUp, body: t.tunnelUpBody });
-    else if (state === 'down') this.#dispatch({ title: t.tunnelDown, body: t.tunnelDownBody });
+    if (state === 'up') this.#emit('tunnel', (t) => ({ title: t.tunnelUp, body: t.tunnelUpBody }));
+    else if (state === 'down') this.#emit('tunnel', (t) => ({ title: t.tunnelDown, body: t.tunnelDownBody }));
     // Inconnu : signalé seulement s'il était actif (après « coupé », rien de nouveau à dire).
-    else if (previous === 'up') this.#dispatch({ title: t.tunnelUnknown, body: t.tunnelUnknownBody });
+    else if (previous === 'up') this.#emit('tunnel', (t) => ({ title: t.tunnelUnknown, body: t.tunnelUnknownBody }));
   }
 
   async #checkDisk(disk: { total: number; free: number }): Promise<void> {
@@ -352,19 +413,33 @@ export class NotificationService {
     if (pct >= threshold + DISK_HYSTERESIS) this.#diskAlerted = false;
     if (pct >= threshold || this.#diskAlerted) return;
     this.#diskAlerted = true;
-    if (!this.enabled || !this.#settings.events.diskLow) return;
-    const { lang } = this.#settings;
-    const t = TEXT[lang];
-    this.#dispatch({
+    this.#emit('diskLow', (t, lang) => ({
       title: t.diskLow,
       body: t.diskLowBody(formatBytes(disk.free, lang), Math.round(pct * 10) / 10, formatBytes(disk.total, lang)),
-    });
+    }));
   }
 
   /** Envoie un message de test avec des réglages donnés (enregistrés ou non) ; lève en cas d'échec. */
   async test(settings: NotificationSettings): Promise<void> {
     const t = TEXT[settings.lang];
     await this.#send(settings, { title: t.test, body: t.testBody(this.#appName) });
+  }
+
+  /** Alerte du serveur : canal configuré (si l'évènement y est coché) et push aux administrateurs. */
+  #emit(event: NotificationEvent, build: (t: Text, lang: Lang) => Message): void {
+    if (this.enabled && this.#settings.events[event]) {
+      this.#dispatch(build(TEXT[this.#settings.lang], this.#settings.lang));
+    }
+    this.#pushTo({ admins: true }, event, build);
+  }
+
+  #pushTo(audience: PushAudience, event: NotificationEvent, build: (t: Text, lang: Lang) => Message): void {
+    void this.#push?.notify(audience, event, (lang) => ({
+      ...build(TEXT[lang], lang),
+      url: LINKS[event],
+      // Les alertes d'état se remplacent ; chaque fin de téléchargement reste affichée.
+      tag: event === 'torrentCompleted' ? undefined : event,
+    }));
   }
 
   #dispatch(message: Message): void {

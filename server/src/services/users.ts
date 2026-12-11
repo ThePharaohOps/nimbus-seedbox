@@ -18,6 +18,9 @@ export interface UserRow {
   password_changed_at: number;
   last_login_at: number | null;
   last_login_ip: string | null;
+  /** Débit maximal en octets/s (NULL : illimité). */
+  download_limit: number | null;
+  upload_limit: number | null;
 }
 
 export interface PublicUser {
@@ -28,14 +31,14 @@ export interface PublicUser {
   mustChangePassword: boolean;
   twoFactorEnabled: boolean;
   quotaBytes: number | null;
+  downloadLimit: number | null;
+  uploadLimit: number | null;
   createdAt: number;
   lastLoginAt: number | null;
 }
 
 /** 3 à 32 caractères : minuscules, chiffres, « . », « _ », « - ». Sert aussi de nom de dossier. */
 export const USERNAME_RE = /^[a-z0-9](?:[a-z0-9._-]{1,30})[a-z0-9]$/;
-
-export const categoryFor = (username: string) => `seedbox-${username}`;
 
 export function toPublicUser(row: UserRow): PublicUser {
   return {
@@ -46,6 +49,8 @@ export function toPublicUser(row: UserRow): PublicUser {
     mustChangePassword: row.must_change_password === 1,
     twoFactorEnabled: row.totp_secret !== null,
     quotaBytes: row.quota_bytes,
+    downloadLimit: row.download_limit,
+    uploadLimit: row.upload_limit,
     createdAt: row.created_at,
     lastLoginAt: row.last_login_at,
   };
@@ -62,6 +67,8 @@ type UserUpdate = Partial<
     | 'totp_pending_secret'
     | 'totp_last_step'
     | 'quota_bytes'
+    | 'download_limit'
+    | 'upload_limit'
     | 'password_changed_at'
     | 'last_login_at'
     | 'last_login_ip'
@@ -77,6 +84,8 @@ const UPDATABLE = new Set<string>([
   'totp_pending_secret',
   'totp_last_step',
   'quota_bytes',
+  'download_limit',
+  'upload_limit',
   'password_changed_at',
   'last_login_at',
   'last_login_ip',
@@ -118,12 +127,15 @@ export class UserService {
     role: Role;
     quotaBytes: number | null;
     mustChangePassword: boolean;
+    downloadLimit?: number | null;
+    uploadLimit?: number | null;
   }): UserRow {
     const now = Date.now();
     const result = this.#db
       .prepare(
-        `INSERT INTO users (username, password_hash, role, quota_bytes, must_change_password, created_at, updated_at, password_changed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (username, password_hash, role, quota_bytes, must_change_password,
+           download_limit, upload_limit, created_at, updated_at, password_changed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.username.toLowerCase(),
@@ -131,6 +143,8 @@ export class UserService {
         input.role,
         input.quotaBytes,
         input.mustChangePassword ? 1 : 0,
+        input.downloadLimit ?? null,
+        input.uploadLimit ?? null,
         now,
         now,
         now,

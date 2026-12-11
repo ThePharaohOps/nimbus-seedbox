@@ -1,6 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDownUp,
+  ArrowUpCircle,
   Check,
   ChevronsUpDown,
   FileUp,
@@ -31,7 +32,8 @@ import { formatSpeed } from '../../lib/format.ts';
 import { defineMessages, LANGUAGES, useLang, useMessages } from '../../lib/i18n.tsx';
 import { magnetsFromParams, SHARE_PARAMS } from '../../lib/install.ts';
 import { commonMessages } from '../../lib/messages.ts';
-import { resetStatsHistory, useMe, useMeta, useStats } from '../../lib/queries.ts';
+import { queryKeys, resetStatsHistory, useMe, useMeta, useStats } from '../../lib/queries.ts';
+import { disablePush } from '../../lib/push.ts';
 import { useTheme, type ThemePreference } from '../../lib/theme.tsx';
 import type { User } from '../../lib/types.ts';
 import { LogoMark } from '../Logo.tsx';
@@ -63,6 +65,7 @@ const messages = defineMessages({
       shares: 'Partages',
       users: 'Utilisateurs',
       server: 'Serveur',
+      updates: 'Mises à jour',
       audit: 'Journal d’audit',
     },
     liveRate: 'Débit en direct',
@@ -77,6 +80,7 @@ const messages = defineMessages({
     logout: 'Se déconnecter',
     mainNav: 'Navigation principale',
     administration: 'Administration',
+    updateAvailable: 'Nouvelle version disponible',
     settings: 'Paramètres',
     navigation: 'Navigation',
     closeMenu: 'Fermer le menu',
@@ -94,6 +98,7 @@ const messages = defineMessages({
       shares: 'Shares',
       users: 'Users',
       server: 'Server',
+      updates: 'Updates',
       audit: 'Audit log',
     },
     liveRate: 'Live transfer rate',
@@ -108,6 +113,7 @@ const messages = defineMessages({
     logout: 'Sign out',
     mainNav: 'Main navigation',
     administration: 'Administration',
+    updateAvailable: 'New version available',
     settings: 'Settings',
     navigation: 'Navigation',
     closeMenu: 'Close menu',
@@ -131,6 +137,7 @@ const mainNav: { to: string; key: NavKey; icon: typeof Users; end?: boolean }[] 
 const adminNav: { to: string; key: NavKey; icon: typeof Users }[] = [
   { to: '/settings/users', key: 'users', icon: Users },
   { to: '/settings/server', key: 'server', icon: Server },
+  { to: '/settings/updates', key: 'updates', icon: ArrowUpCircle },
   { to: '/settings/audit', key: 'audit', icon: ScrollText },
 ];
 
@@ -141,6 +148,7 @@ function NavItem({
   end,
   onNavigate,
   badge,
+  dot,
 }: {
   to: string;
   label: string;
@@ -148,6 +156,8 @@ function NavItem({
   end?: boolean;
   onNavigate?: () => void;
   badge?: number;
+  /** Pastille discrète (ex. nouvelle version disponible). */
+  dot?: string;
 }) {
   return (
     <NavLink
@@ -177,6 +187,7 @@ function NavItem({
               {badge}
             </span>
           )}
+          {dot && <span className="size-2 rounded-full bg-brand" title={dot} aria-label={dot} />}
         </>
       )}
     </NavLink>
@@ -257,6 +268,8 @@ function UserMenu({ user }: { user: User }) {
   const c = useMessages(commonMessages);
 
   const logout = async () => {
+    // Plus de notifications push sur cet appareil une fois déconnecté.
+    await disablePush().catch(() => undefined);
     await api.logout().catch(() => undefined);
     resetStatsHistory();
     queryClient.clear();
@@ -313,6 +326,14 @@ function UserMenu({ user }: { user: User }) {
 function SidebarContent({ user, appName, onNavigate }: { user: User; appName: string; onNavigate?: () => void }) {
   const m = useMessages(messages);
   const { data: stats } = useStats();
+  // État mis en cache côté serveur (aucun appel à GitHub ici).
+  const { data: updates } = useQuery({
+    queryKey: queryKeys.updates,
+    queryFn: api.updates,
+    enabled: user.role === 'admin',
+    staleTime: 10 * 60_000,
+    refetchInterval: 30 * 60_000,
+  });
   return (
     <div className="flex h-full flex-col gap-6 px-4 pb-4 pt-5">
       <div className="flex items-center gap-2.5 px-2">
@@ -337,7 +358,13 @@ function SidebarContent({ user, appName, onNavigate }: { user: User; appName: st
               {m.administration}
             </p>
             {adminNav.map(({ key, ...item }) => (
-              <NavItem key={item.to} {...item} label={m.nav[key]} onNavigate={onNavigate} />
+              <NavItem
+                key={item.to}
+                {...item}
+                label={m.nav[key]}
+                onNavigate={onNavigate}
+                dot={key === 'updates' && updates?.available ? m.updateAvailable : undefined}
+              />
             ))}
           </div>
         )}

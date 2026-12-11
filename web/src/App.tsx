@@ -32,6 +32,13 @@ const NotificationsPage = lazy(() =>
   import('./pages/settings/NotificationsPage.tsx').then((m) => ({ default: m.NotificationsPage })),
 );
 const AuditPage = lazy(() => import('./pages/settings/AuditPage.tsx').then((m) => ({ default: m.AuditPage })));
+const SeedingPage = lazy(() => import('./pages/settings/SeedingPage.tsx').then((m) => ({ default: m.SeedingPage })));
+const CloudPage = lazy(() => import('./pages/settings/CloudPage.tsx').then((m) => ({ default: m.CloudPage })));
+const ApplicationsPage = lazy(() =>
+  import('./pages/settings/ApplicationsPage.tsx').then((m) => ({ default: m.ApplicationsPage })),
+);
+const BackupsPage = lazy(() => import('./pages/settings/BackupsPage.tsx').then((m) => ({ default: m.BackupsPage })));
+const UpdatesPage = lazy(() => import('./pages/settings/UpdatesPage.tsx').then((m) => ({ default: m.UpdatesPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -106,13 +113,15 @@ const router = createBrowserRouter([
           { index: true, element: <Navigate to="account" replace /> },
           { path: 'account', element: lazyPage(<AccountPage />) },
           { path: 'security', element: lazyPage(<SecurityPage />) },
+          { path: 'seeding', element: lazyPage(<SeedingPage />) },
+          { path: 'cloud', element: lazyPage(<CloudPage />) },
+          { path: 'notifications', element: lazyPage(<NotificationsPage />) },
+          { path: 'applications', element: lazyPage(<ApplicationsPage />) },
           { path: 'users', element: <RequireAdmin>{lazyPage(<UsersPage />)}</RequireAdmin> },
           { path: 'server', element: <RequireAdmin>{lazyPage(<ServerPage />)}</RequireAdmin> },
-          {
-            path: 'notifications',
-            element: <RequireAdmin>{lazyPage(<NotificationsPage />)}</RequireAdmin>,
-          },
           { path: 'audit', element: <RequireAdmin>{lazyPage(<AuditPage />)}</RequireAdmin> },
+          { path: 'backups', element: <RequireAdmin>{lazyPage(<BackupsPage />)}</RequireAdmin> },
+          { path: 'updates', element: <RequireAdmin>{lazyPage(<UpdatesPage />)}</RequireAdmin> },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

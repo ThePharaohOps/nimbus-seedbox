@@ -99,6 +99,15 @@ export class SessionService {
       .all(userId, Date.now()) as unknown as SessionRow[];
   }
 
+  /** Sessions en cours : ni expirées, ni inactives depuis trop longtemps. */
+  countActive(): number {
+    const now = Date.now();
+    const row = this.#db
+      .prepare('SELECT COUNT(*) AS n FROM sessions WHERE expires_at > ? AND last_seen_at > ?')
+      .get(now, now - this.#idleMs) as { n: number };
+    return row.n;
+  }
+
   purgeExpired(): number {
     const now = Date.now();
     const result = this.#db

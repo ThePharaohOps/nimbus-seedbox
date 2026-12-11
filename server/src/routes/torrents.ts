@@ -6,11 +6,9 @@ import { requestLang, translate } from '../lib/i18n.ts';
 import { trackerUrlError } from '../lib/trackers.ts';
 import { currentUser, requireUser, type AuthUser } from '../plugins/auth.ts';
 import { QbtError, type QbtTorrent } from '../services/qbittorrent.ts';
-import { addTorrentsForUser, assertMagnet } from '../services/torrent-add.ts';
-import { toTorrentDto } from '../services/torrent-view.ts';
-import { categoryFor } from '../services/users.ts';
-
-const HASH_RE = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+import { addTorrentsForUser, assertMagnet, assertTrackerUrls, torrentUpload } from '../services/torrent-add.ts';
+import { HASH_RE, toTorrentDto } from '../services/torrent-view.ts';
+import { categoryFor, ownsCategory } from '../services/ownership.ts';
 
 const HashParams = z.object({ hash: z.string().toLowerCase().regex(HASH_RE, 'Identifiant de torrent invalide') });
 
@@ -45,13 +43,6 @@ const ReplaceTrackersBody = z.object({
 });
 
 const isPseudoTracker = (url: string) => url.startsWith('** [');
-
-function assertTrackerUrls(urls: string[]): void {
-  for (const url of urls) {
-    const error = trackerUrlError(url);
-    if (error) throw badRequest(`Tracker refusé (${url.slice(0, 120)}) : ${error}`, 'INVALID_TRACKER');
-  }
-}
 
 /** Exécute `fn` sur chaque élément avec au plus `limit` appels simultanés. */
 async function eachLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
@@ -89,10 +80,11 @@ export async function torrentRoutes(app: FastifyInstance, ctx: AppContext): Prom
   async function owned(user: AuthUser, hashes: string[]): Promise<QbtTorrent[]> {
     const torrents = await qbt.torrentsInfo(hashes);
     const found = new Map(torrents.map((t) => [t.hash, t]));
-    const category = categoryFor(user.username);
     for (const hash of hashes) {
       const torrent = found.get(hash);
-      if (!torrent || (!isAdmin(user) && torrent.category !== category)) throw notFound('Torrent introuvable');
+      if (!torrent || (!isAdmin(user) && !ownsCategory(user.username, torrent.category))) {
+        throw notFound('Torrent introuvable');
+      }
     }
     return torrents;
   }
@@ -121,11 +113,7 @@ export async function torrentRoutes(app: FastifyInstance, ctx: AppContext): Prom
     for await (const part of request.parts()) {
       if (part.type === 'file') {
         const data = await part.toBuffer();
-        if (part.fieldname !== 'torrents') continue;
-        if (data.length === 0 || data[0] !== 0x64 /* « d » : dictionnaire bencode */) {
-          throw badRequest(`« ${part.filename} » n’est pas un fichier .torrent valide`, 'INVALID_TORRENT');
-        }
-        torrentFiles.push({ name: part.filename.replace(/[^\w.\- ]+/g, '_').slice(0, 200) || 'fichier.torrent', data });
+        if (part.fieldname === 'torrents') torrentFiles.push(torrentUpload(part.filename, data));
       } else if (typeof part.value === 'string') {
         fields[part.fieldname] = part.value;
       }

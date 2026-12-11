@@ -38,6 +38,12 @@ const EXACT: Record<string, string> = {
   // Authentification
   'Identifiant requis': 'Username required',
   'Mot de passe requis': 'Password required',
+  // Jetons d'accès
+  'Nom trop long (60 caractères maximum)': 'Name too long (60 characters maximum)',
+  'Choisissez au moins un usage': 'Choose at least one use',
+  'Les métriques sont réservées aux administrateurs': 'Metrics are reserved for administrators',
+  'Jeton introuvable': 'Token not found',
+  'Identifiant invalide': 'Invalid identifier',
   'Mot de passe actuel requis': 'Current password required',
   'Code requis': 'Code required',
   'Identifiant ou mot de passe incorrect': 'Incorrect username or password',
@@ -149,6 +155,11 @@ const EXACT: Record<string, string> = {
   'Passkey inconnue : elle a peut-être été supprimée du panneau':
     'Unknown passkey: it may have been removed from the panel',
   'Passkey invalide': 'Invalid passkey',
+  // Mises à jour
+  'L’assistant de mise à jour n’est pas installé sur le serveur': 'The update assistant is not installed on the server',
+  'Une mise à jour est déjà en cours': 'An update is already in progress',
+  'Aucune nouvelle version à installer': 'No new version to install',
+  'Une mise à jour a déjà été demandée': 'An update has already been requested',
   'Nom requis': 'Name required',
   'Encodage invalide': 'Invalid encoding',
   // RSS
@@ -170,6 +181,52 @@ const EXACT: Record<string, string> = {
   'fichier trop volumineux': 'file too large',
   'ce n’est pas un fichier .torrent': 'not a .torrent file',
   'trop de redirections': 'too many redirects',
+  // Limites de débit
+  'Débit minimal : 8 Ko/s': 'Minimum speed: 8 KB/s',
+  'Débit maximal : 10 Go/s': 'Maximum speed: 10 GB/s',
+  // Sauvegardes
+  'Sauvegarde introuvable': 'Backup not found',
+  'Ce fichier n’est pas une sauvegarde Nimbus': 'This file is not a Nimbus backup',
+  'Sauvegarde endommagée': 'Damaged backup',
+  'Sauvegarde faite par une version plus récente de Nimbus : mettez d’abord à jour':
+    'Backup made by a newer version of Nimbus: update first',
+  'Cette sauvegarde ne contient aucun administrateur actif': 'This backup contains no active administrator',
+  'Fichier trop volumineux (100 Mo maximum)': 'File too large (100 MB maximum)',
+  'Choisissez un fichier de sauvegarde': 'Choose a backup file',
+  // Création de .torrent
+  'Choisissez un fichier ou un dossier': 'Choose a file or a folder',
+  'Deux créations au plus en même temps : patientez': 'Two creations at most at the same time: please wait',
+  'Créer des torrents demande qBittorrent 5 ou plus récent': 'Creating torrents requires qBittorrent 5 or later',
+  'qBittorrent crée déjà trop de torrents': 'qBittorrent is already creating too many torrents',
+  'Le .torrent n’est pas encore prêt': 'The .torrent is not ready yet',
+  'Création introuvable': 'Creation not found',
+  'tâche disparue de qBittorrent': 'task vanished from qBittorrent',
+  'création impossible': 'creation failed',
+  // Règles de partage
+  'Indiquez un ratio ou une durée de partage': 'Enter a ratio or a seeding time',
+  // Envoi vers le cloud
+  "L'envoi vers le cloud n'est pas activé sur ce serveur": 'Cloud upload is not enabled on this server',
+  "Aucun stockage cloud n'est configuré": 'No cloud storage is configured',
+  "Le téléchargement n'est pas terminé": 'The download is not finished',
+  "Les fichiers de ce torrent sont hors de l'espace de l'utilisateur":
+    "This torrent's files are outside the user's space",
+  'Fichiers introuvables': 'Files not found',
+  'Fichiers introuvables (torrent supprimé ?)': 'Files not found (torrent deleted?)',
+  "Ce torrent est déjà en cours d'envoi": 'This torrent is already being uploaded',
+  'Envoi introuvable': 'Upload not found',
+  'Cet envoi est déjà terminé': 'This upload has already finished',
+  "Suivi interrompu (rclone a redémarré) : relancez l'envoi": 'Tracking interrupted (rclone restarted): upload again',
+  'Échec de la copie': 'Copy failed',
+  'Nom de remote invalide': 'Invalid remote name',
+  'Dossier invalide': 'Invalid folder',
+  'rclone refuse les identifiants (RCLONE_RC_PASS)': 'rclone rejected the credentials (RCLONE_RC_PASS)',
+  // Notifications push
+  'Abonnement push invalide': 'Invalid push subscription',
+  'Abonnement push déjà utilisé': 'Push subscription already in use',
+  "Cet appareil n'est pas abonné": 'This device is not subscribed',
+  "Le navigateur a retiré l'abonnement : réactivez les notifications":
+    'The browser removed the subscription: turn notifications on again',
+  'Clé invalide': 'Invalid key',
   // qBittorrent
   'qBittorrent a temporairement banni le panneau après trop d’échecs d’authentification':
     'qBittorrent temporarily banned the panel after too many authentication failures',
@@ -197,6 +254,7 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => string][] = [
   [/^qBittorrent a répondu (\d+)$/, (m) => `qBittorrent responded ${m[1]}`],
   [/^Envoi impossible : (.+)$/s, (m) => `Sending failed: ${m[1]}`],
   [/^(\d+) passkeys au maximum par compte$/, (m) => `${m[1]} passkeys at most per account`],
+  [/^(\d+) jetons au maximum par compte$/, (m) => `${m[1]} tokens at most per account`],
   [/^Flux refusé : (.+)$/s, (m) => `Feed refused: ${translate(m[1]!, 'en')}`],
   [/^Flux introuvable : (.+)$/s, (m) => `Feed not found: ${m[1]}`],
   [/^Lien refusé : (.+)$/s, (m) => `Link refused: ${translate(m[1]!, 'en')}`],
@@ -206,6 +264,10 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => string][] = [
   ],
   [/^qBittorrent injoignable \((.*)\)$/s, (m) => `qBittorrent unreachable (${m[1]})`],
   [/^qBittorrent : (.+)$/s, (m) => `qBittorrent: ${translate(m[1]!, 'en')}`],
+  [/^Remote rclone inconnu : (.+)$/s, (m) => `Unknown rclone remote: ${m[1]}`],
+  [/^rclone injoignable \((.*)\)$/s, (m) => `rclone unreachable (${m[1]})`],
+  [/^rclone a répondu (\d+)$/, (m) => `rclone responded ${m[1]}`],
+  [/^rclone : (.+)$/s, (m) => `rclone: ${translate(m[1]!, 'en')}`],
   // Erreur de validation : « message (champ) ».
   [/^(.+) \(([\w.]+)\)$/s, (m) => `${translate(m[1]!, 'en')} (${m[2]})`],
 ];

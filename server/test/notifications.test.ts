@@ -35,7 +35,7 @@ beforeEach(() => {
   received.length = 0;
 });
 
-const events = { torrentCompleted: true, tunnel: true, diskLow: true, loginBlocked: true };
+const events = { torrentCompleted: true, tunnel: true, diskLow: true, loginBlocked: true, updates: true };
 const service = () => new NotificationService(openDatabase(':memory:'), new SecretBox('x'.repeat(48)), 'Nimbus');
 const input = (overrides: Partial<SettingsInput>): SettingsInput => ({
   channel: 'webhook',

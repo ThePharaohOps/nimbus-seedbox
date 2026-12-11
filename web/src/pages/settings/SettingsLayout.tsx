@@ -1,4 +1,16 @@
-import { Bell, KeyRound, ScrollText, Server, ShieldCheck, Users } from 'lucide-react';
+import {
+  ArrowUpCircle,
+  Bell,
+  Cloud,
+  DatabaseBackup,
+  KeyRound,
+  Plug,
+  ScrollText,
+  Server,
+  ShieldCheck,
+  Sprout,
+  Users,
+} from 'lucide-react';
 import { NavLink, Outlet } from 'react-router';
 import { PageHeader } from '../../components/layout/AppShell.tsx';
 import { cn } from '../../lib/cn.ts';
@@ -9,10 +21,15 @@ const messages = defineMessages({
   fr: {
     account: 'Compte',
     security: 'Sécurité',
+    seeding: 'Partage',
+    cloud: 'Cloud',
+    applications: 'Applications',
     users: 'Utilisateurs',
     server: 'Serveur',
     notifications: 'Notifications',
     audit: 'Journal d’audit',
+    backups: 'Sauvegardes',
+    updates: 'Mises à jour',
     title: 'Paramètres',
     subtitle: 'Gérez votre compte, votre sécurité et votre serveur.',
     sections: 'Sections des paramètres',
@@ -20,10 +37,15 @@ const messages = defineMessages({
   en: {
     account: 'Account',
     security: 'Security',
+    seeding: 'Seeding',
+    cloud: 'Cloud',
+    applications: 'Applications',
     users: 'Users',
     server: 'Server',
     notifications: 'Notifications',
     audit: 'Audit log',
+    backups: 'Backups',
+    updates: 'Updates',
     title: 'Settings',
     subtitle: 'Manage your account, your security and your server.',
     sections: 'Settings sections',
@@ -36,12 +58,17 @@ export function SettingsLayout() {
   const items = [
     { to: 'account', label: t.account, icon: KeyRound },
     { to: 'security', label: t.security, icon: ShieldCheck },
+    { to: 'seeding', label: t.seeding, icon: Sprout },
+    { to: 'cloud', label: t.cloud, icon: Cloud },
+    { to: 'notifications', label: t.notifications, icon: Bell },
+    { to: 'applications', label: t.applications, icon: Plug },
     ...(me?.user.role === 'admin'
       ? [
           { to: 'users', label: t.users, icon: Users },
           { to: 'server', label: t.server, icon: Server },
-          { to: 'notifications', label: t.notifications, icon: Bell },
           { to: 'audit', label: t.audit, icon: ScrollText },
+          { to: 'backups', label: t.backups, icon: DatabaseBackup },
+          { to: 'updates', label: t.updates, icon: ArrowUpCircle },
         ]
       : []),
   ];

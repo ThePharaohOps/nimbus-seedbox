@@ -135,3 +135,31 @@ export async function fetchTorrentFile(
   }
   throw new PermanentFetchError('trop de redirections');
 }
+
+/**
+ * POST vers une adresse https publique (service push d'un navigateur), sans suivre de
+ * redirection. Renvoie le code de réponse ; le corps de la réponse est ignoré.
+ */
+export async function postToPublicUrl(
+  raw: string,
+  options: { headers: Record<string, string>; body: Buffer; timeoutMs?: number },
+): Promise<number> {
+  const error = publicHttpUrlError(raw);
+  if (error) throw new UnsafeUrlError(error);
+  const target = new URL(raw);
+  if (target.protocol !== 'https:') throw new UnsafeUrlError('adresse https attendue');
+  return new Promise<number>((resolve, reject) => {
+    const request = https.request(target, {
+      method: 'POST',
+      lookup: publicLookup as never,
+      signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+      headers: { 'User-Agent': 'Nimbus', 'Content-Length': String(options.body.length), ...options.headers },
+    });
+    request.on('response', (response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+    });
+    request.on('error', reject);
+    request.end(options.body);
+  });
+}

@@ -5,11 +5,65 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Updates from the interface.** *Settings › Updates* (administrators) shows the installed
+  version, checks GitHub twice a day for a new release and displays its notes. Administrators
+  are notified (new *Updates* notification event) when a version comes out, and when an update
+  succeeds or fails. The check can be turned off; only the server's IP address is sent.
+- **Update assistant** (`scripts/update.sh`). Installs the latest release in five steps:
+  database backup, configuration files moved to the release tag (fast-forward only), images
+  downloaded (or rebuilt with `NIMBUS_BUILD=1`), clean restart, health check. If the new
+  version does not start, the previous one is restored automatically. Run it by hand, or
+  install it once with `sudo ./scripts/update.sh --install-service` to update with one click
+  from the interface and, optionally, automatically every night. The panel itself never gets
+  access to Docker.
+- **Apps: qBittorrent-compatible API.** Sonarr, Radarr, Prowlarr and other programs that
+  drive qBittorrent connect to Nimbus (URL base `/qbittorrent`) with the user's name and a
+  **personal access token** (*Settings › Applications*: created after confirming the
+  password, shown once, limited usage, optional expiry, revocable). Each program only sees
+  its account's torrents; its categories become subfolders of the user's space.
+- **Prometheus metrics** on `/metrics` (token with the "metrics" usage, administrators):
+  rates, torrents by state, disk, qBittorrent and protection status, per-user usage, backups,
+  cloud uploads. Example Prometheus configuration and a ready-to-import Grafana dashboard in
+  `deploy/`.
+- **Seeding rules** (*Settings › Seeding*): each user can stop or remove their finished
+  torrents at a ratio or after a number of days of seeding, with a preview of the torrents
+  already affected.
+- **Speed scheduler and per-user limits.** Reduced speed at set hours and days
+  (*Settings › Server*), and a maximum download/upload rate per user, shared fairly between
+  their active torrents (*Settings › Users*).
+- **Backups from the interface** (*Settings › Backups*): one-click and daily automatic
+  database backups, download and restore (password confirmation, integrity checks, current
+  database backed up first, automatic restart), restore of a previously downloaded file.
+  New `restore` command in the administration tool, next to `backup`.
+- **Cloud upload with rclone** (`docker-compose.rclone.yml`, `install.sh --cloud`): finished
+  downloads are copied to Google Drive, OneDrive, S3, SFTP… automatically or with *Upload to
+  cloud* in a torrent's menu, with progress tracking in *Settings › Cloud*.
+- **.torrent creation** from a file or folder of the user's space (*Files* menu, qBittorrent 5
+  or later): private flag, trackers, comment, and optional immediate seeding.
+- **Push notifications** on desktop and phone, with no third-party service
+  (*Settings › Notifications › This device*, now open to every user): each user gets their
+  own finished downloads, administrators can also get server alerts. Messages are end-to-end
+  encrypted for the device (Web Push, RFC 8291 and RFC 8292).
+- New `UPDATE_REPO` setting to follow a fork. `install.sh --build` records `NIMBUS_BUILD=1`
+  so updates rebuild the images instead of downloading them.
+
 ### Changed
 
+- Backups are named after their kind (`nimbus-manual-…`, `nimbus-auto-…`,
+  `nimbus-pre-update-…`) and each kind keeps its own number of copies.
+- The database is migrated automatically on startup (tables for access tokens, seeding rules,
+  cloud uploads and push subscriptions; per-user speed limits).
 - The WARP container is based on Ubuntu 26.04 LTS (supported until 2031) and uses the
   Cloudflare repository matching its Ubuntu release. Dependabot now only proposes LTS
   releases for it: Cloudflare does not publish a repository for interim releases.
+
+### Fixed
+
+- A tab left open during an update reloads itself when it opens a page of the new version,
+  instead of failing to load it. Missing interface files now get a real 404 instead of the home
+  page.
 
 ## [1.2.0] - 2026-12-05
 

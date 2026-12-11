@@ -72,12 +72,13 @@ Docker.
 4. [Installation](#installation)
 5. [Mise en ligne en HTTPS](#mise-en-ligne-en-https)
 6. [Confidentialité : WARP ou VPN](#confidentialité--warp-ou-vpn)
-7. [Configuration](#configuration)
-8. [Exploitation](#exploitation)
-9. [Sécurité](#sécurité)
-10. [Développement](#développement)
-11. [Limites connues](#limites-connues)
-12. [Licence](#licence)
+7. [Applications et intégrations](#applications-et-intégrations)
+8. [Configuration](#configuration)
+9. [Exploitation](#exploitation)
+10. [Sécurité](#sécurité)
+11. [Développement](#développement)
+12. [Limites connues](#limites-connues)
+13. [Licence](#licence)
 
 ---
 
@@ -86,17 +87,22 @@ Docker.
 | Domaine | Ce que propose Nimbus |
 |---|---|
 | **Tableau de bord** | Débits en direct et sur 15 minutes (graphique interactif, vue tableau), activité, ratio, stockage, état du moteur, mode « vitesse réduite » |
-| **Torrents** | Ajout par liens magnet ou fichiers `.torrent` (glisser-déposer n'importe où), filtres, recherche, tri, actions groupées, téléchargement séquentiel, panneau de détails (fichiers et priorités, trackers, pairs) |
+| **Torrents** | Ajout par liens magnet ou fichiers `.torrent` (glisser-déposer n'importe où), filtres, recherche, tri, actions groupées, téléchargement séquentiel, panneau de détails (fichiers et priorités, trackers, pairs), création d'un `.torrent` depuis un fichier ou un dossier (puis partage immédiat) |
+| **Règles de partage** | Pour chaque utilisateur : arrêt ou suppression de ses torrents terminés à un ratio ou après une durée de partage, avec aperçu des torrents concernés |
+| **Débits** | Planificateur (vitesse réduite à certaines heures et certains jours) et débit maximal par utilisateur, réparti équitablement entre ses torrents actifs |
 | **Trackers** | Modification des URL d'annonce (ajout, édition, retrait) et remplacement en lot d'un domaine ou d'une passkey, avec aperçu ; passkeys masquées à l'affichage |
 | **Fichiers** | Explorateur, lecture vidéo et audio dans le navigateur avec sous-titres `.srt`/`.vtt`, visionneuse d'images, aperçu des textes et NFO, téléchargements avec reprise, dossiers en ZIP générés à la volée (fichiers de plus de 4 Go pris en charge) |
 | **Partage** | Liens publics avec expiration, nombre de téléchargements limité et révocation immédiate |
 | **RSS** | Flux propres à chaque utilisateur, téléchargement d'un article en un clic, règles automatiques (doit contenir / ne doit pas contenir, expressions régulières, filtre intelligent d'épisodes, ajout en pause) avec aperçu des correspondances |
-| **Notifications** | ntfy, Discord, Telegram ou webhook JSON : téléchargement terminé, tunnel WARP coupé ou rétabli, espace disque faible, connexions bloquées après trop d'échecs |
+| **Notifications** | Notifications push sur ordinateur et téléphone, sans service tiers (chacun reçoit la fin de ses téléchargements) ; pour l'équipe, ntfy, Discord, Telegram ou webhook JSON : téléchargement terminé, tunnel WARP coupé ou rétabli, espace disque faible, connexions bloquées après trop d'échecs, nouvelle version de Nimbus |
+| **Applications** | API compatible qBittorrent pour Sonarr, Radarr, Prowlarr et consorts, avec des jetons d'accès personnels ; métriques Prometheus et tableau de bord Grafana prêt à importer |
+| **Cloud** | Copie des téléchargements terminés vers Google Drive, OneDrive, Dropbox, S3, SFTP… avec rclone, automatique ou à la demande, avec suivi de la progression |
 | **Confidentialité** | Trafic BitTorrent par Cloudflare WARP (gratuit) ou par un VPN, coupe-circuit, état de la protection visible par tous, IP vue par les pairs affichée aux administrateurs |
 | **Multi-utilisateur** | Espaces cloisonnés (chacun ne voit que ses torrents et ses fichiers), quotas, rôles administrateur / utilisateur |
 | **Sécurité** | Argon2id, passkeys (Face ID, Touch ID, Windows Hello, téléphone, clé de sécurité), double authentification TOTP et codes de secours, sessions révocables, protection CSRF, CSP stricte, journal d'audit (détail dans [SECURITY.fr.md](SECURITY.fr.md)) |
 | **Interface** | Français et anglais, au choix depuis la page de connexion, le menu utilisateur ou les paramètres du compte (les messages d’erreur de l’API suivent la langue choisie) ; thème clair, sombre ou celui du système ; responsive ; application installable (PWA) qui ouvre les liens magnet |
-| **Administration** | Gestion des comptes, réglages de qBittorrent (limites, file d'attente, ratio, confidentialité), journal d'audit filtrable, outil en ligne de commande de secours |
+| **Administration** | Gestion des comptes, réglages de qBittorrent (limites, file d'attente, ratio, confidentialité), journal d'audit filtrable, sauvegarde et restauration de la base depuis l'interface (automatique chaque jour), outil en ligne de commande de secours |
+| **Mises à jour** | Détection des nouvelles versions sur GitHub, installation en un clic depuis l'interface ou automatique la nuit, avec sauvegarde de la base et retour arrière automatique |
 
 ## Architecture
 
@@ -150,6 +156,7 @@ Le script :
 |---|---|
 | `--url https://…` | URL publique du panneau (`PUBLIC_URL`) |
 | `--warp` | Trafic BitTorrent par Cloudflare WARP : l'IP du serveur n'est jamais exposée ([détails](#option-warp-gratuite)) |
+| `--cloud` | Ajoute rclone pour copier les téléchargements vers un stockage cloud ([détails](#envoi-vers-le-cloud-rclone)) |
 | `--downloads /mnt/disque/seedbox` | Dossier des téléchargements |
 | `--torrent-port 51413` / `--panel-port 8080` | Ports BitTorrent et du panneau |
 | `--admin nom` | Nom du premier administrateur |
@@ -272,8 +279,7 @@ docker exec -u 1000 nimbus-qbittorrent-1 curl -s -m 5 https://1.1.1.1 || echo "b
 docker exec nimbus-warp-1 warp-cli --accept-tos connect
 ```
 
-Mise à jour du client : la version suit celle de Nimbus (`git pull`, puis
-`docker compose up -d --build`). Ne figez `WARP_VERSION` dans `.env` qu'en cas de besoin :
+Mise à jour du client : la version suit celle de Nimbus (voir [Mise à jour](#mise-à-jour)). Ne figez `WARP_VERSION` dans `.env` qu'en cas de besoin :
 Cloudflare retire les anciennes versions de son dépôt, et le build s'arrête alors en listant les
 versions disponibles.
 
@@ -287,6 +293,62 @@ docker compose -f docker-compose.yml -f docker-compose.vpn.yml up -d
 Pour les connexions entrantes, choisissez un fournisseur qui propose la redirection de
 port (ProtonVPN, Private Internet Access, AirVPN… ; Mullvad ne la propose plus).
 
+## Applications et intégrations
+
+### Sonarr, Radarr, Prowlarr
+
+Nimbus se présente à ces programmes comme un qBittorrent. Dans *Paramètres › Applications*,
+créez un jeton d’accès (usage « Applications »), puis dans le
+programme ajoutez un client de téléchargement **qBittorrent** :
+
+| Champ | Valeur |
+|---|---|
+| Hôte / port / SSL | ceux de votre panneau (ex. `seedbox.example.com`, `443`, SSL activé) |
+| Base d'URL | `/qbittorrent` |
+| Identifiant | votre nom d'utilisateur Nimbus |
+| Mot de passe | le jeton (jamais le mot de passe du compte) |
+
+Le programme ne voit et ne gère que les torrents de ce compte ; ses catégories (`tv`,
+`movies`…) deviennent des sous-dossiers de l'espace de l'utilisateur, et les ajouts suivent
+les mêmes règles que l'interface (quota, liens vérifiés, journal d'audit). Si le programme
+tourne sur une autre machine, faites correspondre les chemins (*Remote Path Mapping*) : la
+page *Applications* indique le dossier à utiliser.
+
+### Métriques Prometheus et Grafana
+
+Un administrateur crée un jeton d'usage « Métriques », puis Prometheus interroge
+`https://seedbox.example.com/metrics` avec ce jeton (`Authorization: Bearer …`). Exemple de
+configuration : [`deploy/prometheus/prometheus.yml`](deploy/prometheus/prometheus.yml) ;
+tableau de bord prêt à importer : [`deploy/grafana/nimbus-dashboard.json`](deploy/grafana/nimbus-dashboard.json).
+Débits, torrents par état, espace disque, état de qBittorrent et de la protection, usage par
+utilisateur, sauvegardes, envois vers le cloud : uniquement des nombres, aucun nom de torrent
+ni adresse IP.
+
+### Envoi vers le cloud (rclone)
+
+```bash
+./scripts/install.sh … --cloud            # nouvelle installation
+docker compose run --rm rclone config     # créer un « remote » (Google Drive, S3, SFTP…)
+docker compose up -d
+```
+
+Sur une installation existante, ajoutez `RCLONE_RC_PASS=…` (chaîne aléatoire) à `.env`,
+ajoutez `docker-compose.rclone.yml` à `COMPOSE_FILE`, puis créez le dossier `data/rclone`.
+Choisissez ensuite le remote et le dossier dans *Paramètres › Cloud*. Chaque téléchargement
+est copié dans `<remote>:<dossier>/<utilisateur>/…`, automatiquement à la fin du
+téléchargement ou par *Envoyer vers le cloud* dans le menu d'un torrent. Les fichiers restent
+sur la seedbox (les règles de partage décident de leur suppression). rclone n'est joignable
+que par le panneau, avec un mot de passe, et ne voit les téléchargements qu'en lecture seule.
+
+### Notifications push
+
+Dans *Paramètres › Notifications*, chacun active les notifications de son appareil
+(ordinateur, Android ; sur iPhone et iPad, depuis l'appli ajoutée à l'écran d'accueil). Chaque
+utilisateur reçoit la fin de ses propres téléchargements ; les administrateurs peuvent aussi
+recevoir les alertes du serveur. Aucun compte chez un service tiers : les messages sont
+chiffrés de bout en bout pour l'appareil (Web Push, RFC 8291) et le panneau doit être servi
+en HTTPS.
+
 ## Configuration
 
 Toutes les variables sont dans `.env` (modèle commenté : `.env.example`).
@@ -296,6 +358,8 @@ Toutes les variables sont dans `.env` (modèle commenté : `.env.example`).
 | `PUBLIC_URL` | — | URL publique exacte (CSRF, cookies `Secure`, liens de partage, passkeys) |
 | `APP_NAME` | `Nimbus` | Nom affiché (marque blanche) |
 | `NIMBUS_VERSION` | `latest` | Version des images publiées (ex. `1.2.0` pour la figer) |
+| `NIMBUS_BUILD` | — | `1` : l'assistant de mise à jour reconstruit les images sur le serveur au lieu de les télécharger (posé par `install.sh --build`) |
+| `UPDATE_REPO` | `ThePharaohOps/nimbus-seedbox` | Dépôt GitHub consulté pour les nouvelles versions (un fork, par exemple) |
 | `PANEL_BIND` / `PANEL_PORT` | `127.0.0.1` / `8080` | Écoute du panneau côté hôte |
 | `APP_SECRET` | généré | Clé maîtresse : chiffrement des secrets 2FA et des jetons de partage |
 | `QBT_USERNAME` / `QBT_PASSWORD` | `nimbus` / généré | Compte interne panneau → qBittorrent |
@@ -303,7 +367,8 @@ Toutes les variables sont dans `.env` (modèle commenté : `.env.example`).
 | `DOWNLOADS_PATH` | `./data/downloads` | Dossier des téléchargements sur l'hôte |
 | `PUID` / `PGID` | votre UID / GID | Propriétaire des fichiers |
 | `TORRENT_PORT` / `TORRENT_BIND_IP` | `6881` / `0.0.0.0` | Port BitTorrent entrant et adresse d'écoute sur l'hôte (sans effet avec WARP ou VPN) |
-| `COMPOSE_FILE` | — | `docker-compose.yml:docker-compose.warp.yml` pour activer WARP en permanence |
+| `COMPOSE_FILE` | — | Options incluses par tout `docker compose …` : `docker-compose.yml:docker-compose.warp.yml` (WARP), `…:docker-compose.rclone.yml` (cloud) |
+| `RCLONE_RC_PASS` | généré | Mot de passe de l'API de rclone (option cloud), joignable par le panneau seulement |
 | `WARP_VERSION` | `2026.9.3927.0` | Version du client Cloudflare WARP |
 | `SESSION_IDLE_HOURS` / `SESSION_MAX_DAYS` | `24` / `7` | Expiration des sessions (inactivité / durée absolue) |
 | `SHARES_ENABLED` | `true` | Active les liens de partage publics |
@@ -311,12 +376,13 @@ Toutes les variables sont dans `.env` (modèle commenté : `.env.example`).
 | `TRUST_PROXY` | `loopback,uniquelocal` | Proxys de confiance pour `X-Forwarded-For` |
 | `LOG_LEVEL` | `info` | Verbosité des journaux |
 
-Les variables `PRIVACY_MODE`, `WARP_STATUS_FILE` et `QBT_NETWORK_INTERFACE` sont fixées par
-les fichiers `docker-compose.warp.yml` et `docker-compose.vpn.yml` : inutile de les
-renseigner.
+Les variables `PRIVACY_MODE`, `WARP_STATUS_FILE`, `QBT_NETWORK_INTERFACE`, `RCLONE_URL` et
+`RCLONE_PASS` sont fixées par les fichiers `docker-compose.warp.yml`, `docker-compose.vpn.yml`
+et `docker-compose.rclone.yml` : inutile de les renseigner.
 
-> **Changer `APP_SECRET`** rend illisibles les secrets 2FA et les liens de partage
-> existants. Conservez-le précieusement avec vos sauvegardes.
+> **Changer `APP_SECRET`** rend illisibles les secrets 2FA, les liens de partage et les
+> réglages de notification existants, et désabonne les appareils des notifications push.
+> Conservez-le précieusement avec vos sauvegardes.
 
 ## Exploitation
 
@@ -338,9 +404,43 @@ docker compose exec app node server/dist/cli.js disable-2fa alice      # télép
 docker compose exec app node server/dist/cli.js create-user bob --admin
 docker compose exec app node server/dist/cli.js enable-user alice
 docker compose exec app node server/dist/cli.js delete-user bob          # compte sans fichiers
+docker compose exec app node server/dist/cli.js backup                   # sauvegarde de la base
+docker compose exec app node server/dist/cli.js restore <sauvegarde>     # puis docker compose restart app
 ```
 
 ### Mise à jour
+
+**Depuis l'interface.** *Paramètres › Mises à jour* affiche la version installée, interroge
+GitHub deux fois par jour pour savoir si une nouvelle version est sortie (seule l'adresse IP du
+serveur est transmise, et la vérification peut être coupée) et prévient les administrateurs.
+Pour installer les mises à jour en un clic, installez une fois l'assistant de mise à jour sur le
+serveur, depuis le dossier de Nimbus :
+
+```bash
+sudo ./scripts/update.sh --install-service     # retrait : sudo ./scripts/update.sh --uninstall-service
+```
+
+Il ajoute trois unités systemd : `nimbus-update.path` lance l'assistant dès qu'un administrateur
+clique sur *Mettre à jour maintenant*, et `nimbus-update.timer` le lance chaque nuit vers 4 h
+(il n'installe rien si *Installer automatiquement* est désactivé). L'assistant tourne sur
+l'hôte, sous le propriétaire du dossier de Nimbus : le panneau lui-même n'a jamais accès à
+Docker. Sans systemd (NAS…), une tâche cron fait le même travail :
+`* * * * * /chemin/vers/nimbus/scripts/update.sh --service`.
+
+**Depuis un terminal.** `./scripts/update.sh` installe tout de suite la dernière version
+(`./scripts/update.sh --check` indique seulement s'il y en a une). Chaque mise à jour :
+
+1. sauvegarde la base dans `data/app/backups/` (les 5 plus récentes sont gardées) ;
+2. place les fichiers de configuration sur le tag de la version (`git fetch` et avance rapide
+   uniquement : elle s'arrête si vous avez modifié des fichiers suivis) ;
+3. télécharge les nouvelles images (ou les reconstruit si `NIMBUS_BUILD=1`), sans rien arrêter ;
+4. arrête proprement qBittorrent et redémarre les conteneurs ;
+5. attend que le panneau réponde avec la nouvelle version.
+
+Si l'étape 4 ou 5 échoue, la version précédente (fichiers et images) est rétablie
+automatiquement, et *Paramètres › Mises à jour* indique ce qui s'est passé, avec le journal
+complet. Une version qui a échoué n'est pas retentée automatiquement. Les étapes manuelles
+équivalentes restent :
 
 ```bash
 git pull                                 # nouvelle version de Nimbus (fichiers de configuration)
@@ -355,14 +455,26 @@ les images vous-même, remplacez la dernière ligne par `docker compose up -d --
 
 ### Sauvegarde
 
-Les données à sauvegarder sont dans `./data/app` (comptes, sessions, partages, audit),
-`./data/qbittorrent` (état des torrents), `./data/warp` (appareil WARP, facultatif) et le
-fichier `.env`. La base SQLite est en mode WAL. Pour en faire une copie cohérente à chaud :
+**Depuis l'interface.** *Paramètres › Sauvegardes* (administrateurs) crée une copie cohérente
+de la base (comptes, réglages, jetons, règles, journal d'audit) en un clic, et chaque jour
+automatiquement (les 7 plus récentes sont gardées, nombre réglable). Une sauvegarde se
+télécharge ou se restaure après confirmation du mot de passe ; on peut aussi restaurer un
+fichier téléchargé auparavant. La restauration sauvegarde d'abord la base actuelle, puis
+redémarre le panneau : tout le monde doit se reconnecter.
+
+**Depuis un terminal**, même chose :
 
 ```bash
-docker compose exec app node -e "new (require('node:sqlite').DatabaseSync)('/data/nimbus.db').exec(\"VACUUM INTO '/data/backup.db'\")"
-chmod 600 data/app/backup.db   # elle contient les empreintes des mots de passe
+docker compose exec app node server/dist/cli.js backup                # data/app/backups/nimbus-manual-<version>-<date>.db
+docker compose exec app node server/dist/cli.js restore <sauvegarde>  # nom ou chemin du fichier
+docker compose restart app                                            # applique la restauration
 ```
+
+Les copies ne sont lisibles que par leur propriétaire (elles contiennent les empreintes des
+mots de passe et les secrets chiffrés avec `APP_SECRET`). Une sauvegarde de la base ne
+contient pas les fichiers : pour une sauvegarde complète, ajoutez `./data/qbittorrent` (état
+des torrents), `./data/warp` et `./data/rclone` (facultatifs), le fichier `.env` et le dossier
+des téléchargements.
 
 ### Vérifier une installation
 
@@ -405,7 +517,7 @@ npm run dev                           # API sur :8080, interface sur http://loca
 | Commande | Effet |
 |---|---|
 | `npm run dev` | API (rechargement à chaud, TypeScript exécuté nativement par Node) et interface (Vite) |
-| `npm test` | 153 tests : vecteurs RFC 6238, passkeys WebAuthn (authentificateur logiciel, tentatives de fraude), Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
+| `npm test` | 286 tests : vecteurs RFC 6238 et RFC 8291 (chiffrement Web Push), passkeys WebAuthn (authentificateur logiciel, tentatives de fraude), Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, vérification des versions et assistant de mise à jour (réussite, retour arrière, dépôt divergent), API compatible qBittorrent, sauvegarde et restauration, règles de partage, répartition des débits, envois vers le cloud, métriques Prometheus, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
 | `npm run typecheck` | Vérification TypeScript stricte du serveur et de l'interface |
 | `npm run format:check` | Vérification du formatage (Prettier) |
 | `npm run build` | Build de production (interface + serveur) |
@@ -416,9 +528,12 @@ les images Docker à chaque push et pull request.
 ```
 nimbus/
 ├── server/src/
-│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin
-│   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, privacy, sessions, files…
-│   ├── lib/           password (Argon2id), totp, webauthn + cbor, crypto (AES-GCM), zip (ZIP64), http-file
+│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin, updates, backups, cloud,
+│   │                  push, seeding, torrent-creator, api-tokens, qbittorrent-compat, metrics
+│   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, push, cloud + rclone, backups,
+│   │                  seeding-rules, speed-limiter, privacy, sessions, updates, files…
+│   ├── lib/           password (Argon2id), totp, webauthn + cbor, web-push, crypto (AES-GCM), zip (ZIP64),
+│   │                  prometheus, http-file
 │   ├── plugins/       security (CSP, CSRF), auth (sessions, gardes)
 │   ├── cli.ts         outil d'administration + préparation de qBittorrent.conf
 │   └── index.ts       démarrage
@@ -430,9 +545,11 @@ nimbus/
 ├── deploy/
 │   ├── nginx/         vhosts (accès direct et derrière Cloudflare)
 │   ├── caddy/         Caddyfile (HTTPS automatique)
+│   ├── prometheus/    exemple de configuration (métriques)
+│   ├── grafana/       tableau de bord prêt à importer
 │   └── warp/          conteneur Cloudflare WARP (client officiel, coupe-circuit)
 ├── docs/              logo, éléments graphiques et captures d'écran
-├── scripts/           install.sh, smoke-test.mjs, dev.mjs
+├── scripts/           install.sh, update.sh, smoke-test.mjs, dev.mjs
 ├── Dockerfile
 └── docker-compose*.yml
 ```
@@ -448,6 +565,11 @@ nimbus/
 - La lecture dans le navigateur dépend des codecs qu'il prend en charge : H.264/AAC en MP4
   ou MKV fonctionne partout, HEVC ou DTS rarement. Le bouton « Télécharger » reste
   disponible pour VLC ou mpv.
+- L'API compatible qBittorrent couvre ce dont se servent Sonarr, Radarr, Prowlarr et les
+  programmes semblables, pas l'intégralité de l'API de qBittorrent.
+- L'envoi vers le cloud copie les fichiers sans les retirer de la seedbox ; une copie
+  interrompue par un redémarrage de rclone est à relancer (les fichiers déjà copiés sont
+  ignorés).
 - Avec WARP, aucune connexion entrante n'est possible : qBittorrent apparaît « derrière un
   pare-feu » et partage moins qu'avec un VPN à redirection de port. Les conditions
   d'utilisation de WARP pour le pair à pair sont à vérifier de votre côté.

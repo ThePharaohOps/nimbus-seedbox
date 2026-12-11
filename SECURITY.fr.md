@@ -36,6 +36,10 @@ administrateur malveillant (il a, par conception, accès à tout).
   WARP (root) peut sortir hors tunnel, qBittorrent (uid 1000) jamais — et qBittorrent lié à
   l'interface du tunnel. L'état du tunnel est vérifié toutes les 30 s et affiché dans le
   panneau (les adresses ne sont montrées qu'aux administrateurs).
+- Option cloud (rclone) : son API n'est jamais publiée, seul le panneau la joint sur le réseau
+  `backend`, avec un mot de passe généré (`RCLONE_RC_PASS`). Les téléchargements y sont
+  montés en lecture seule ; mêmes durcissements que le panneau (lecture seule, aucune
+  capacité, utilisateur non privilégié).
 
 ### Authentification
 
@@ -165,10 +169,37 @@ administrateur malveillant (il a, par conception, accès à tout).
 - Les jetons sont masqués dans les journaux. Limiteur dédié : 60 requêtes par minute et
   par IP.
 
+### Applications et jetons d'accès
+
+- Les applications (Sonarr, Radarr…, métriques Prometheus) n'utilisent jamais le mot de passe
+  du compte, protégé par la double authentification, mais un **jeton personnel** : créé après
+  confirmation du mot de passe, affiché une seule fois, seule son empreinte SHA-256 est
+  stockée. Chaque jeton a un usage limité (applications ou métriques), une expiration au
+  choix, et se révoque d'un clic ; sa dernière utilisation (date, IP) est affichée.
+- Un jeton refusé compte comme un échec de connexion (même limiteur par IP, même alerte) ;
+  un compte désactivé ou dont le mot de passe doit être changé n'a plus d'accès par jeton.
+- L'API compatible qBittorrent ne donne accès qu'aux torrents du compte ; les catégories des
+  applications restent des sous-dossiers de son espace, et les ajouts suivent les règles de
+  l'interface (quota, liens vérifiés contre la SSRF, journal d'audit).
+- Les métriques (`/metrics`) sont réservées aux jetons d'usage « métriques », que seuls les
+  administrateurs peuvent créer, et ne contiennent que des nombres : aucun nom de torrent, de
+  fichier ni adresse IP.
+
+### Sauvegardes
+
+- Réservées aux administrateurs. Fichiers en permissions `600` dans un dossier `700` : ils
+  contiennent les empreintes des mots de passe et les secrets chiffrés.
+- Télécharger ou restaurer une sauvegarde demande de confirmer son mot de passe (tentatives
+  limitées) et est consigné au journal d'audit, signalé comme sensible.
+- Une base restaurée est d'abord vérifiée (intégrité SQLite, version du schéma, présence d'un
+  administrateur actif) ; la base remplacée est sauvegardée avant. La restauration s'applique
+  au redémarrage, avant l'ouverture de la base.
+
 ### Secrets au repos
 
-- Secrets TOTP, jetons de partage et réglages de notification (URL de webhook, jeton de bot
-  Telegram, jeton ntfy) chiffrés en **AES-256-GCM** avec une clé dérivée d'`APP_SECRET`
+- Secrets TOTP, jetons de partage, réglages de notification (URL de webhook, jeton de bot
+  Telegram, jeton ntfy) et clé privée des notifications push (VAPID) chiffrés en
+  **AES-256-GCM** avec une clé dérivée d'`APP_SECRET`
   (HKDF-SHA256) : une fuite de la base seule ne les expose pas. Les secrets de
   notification ne sont jamais renvoyés à l'interface.
 - Base SQLite et `.env` en permissions `600`.
@@ -181,12 +212,46 @@ administrateur malveillant (il a, par conception, accès à tout).
   identifiant saisi à la connexion contenant « @everyone » ne notifie personne.
 - Alerte « connexions bloquées » quand le limiteur bloque une IP ou un compte après trop
   d'échecs : signe probable d'une tentative d'intrusion.
+- Notifications push : chiffrées de bout en bout pour l'appareil (RFC 8291) ; le service push
+  du navigateur ne voit qu'un message chiffré, signé par la clé VAPID du serveur (RFC 8292).
+  Chacun ne reçoit que ses propres torrents, les alertes du serveur ne vont qu'aux
+  administrateurs. Le panneau n'envoie qu'à des adresses https publiques (résolution DNS
+  vérifiée à la connexion, sans redirection) ; un abonnement ne change de compte qu'avec les
+  mêmes clés, et la déconnexion désabonne l'appareil.
+
+### Envoi vers le cloud
+
+- Destination choisie par les administrateurs parmi les remotes configurés dans rclone ; les
+  identifiants des stockages restent dans la configuration de rclone, jamais dans le panneau.
+- Les chemins copiés sont calculés par le serveur à partir du torrent (dans l'espace de son
+  propriétaire) : un utilisateur ne peut ni envoyer les fichiers d'un autre, ni choisir la
+  source ou la destination.
+
+### Mises à jour
+
+- Le panneau n'a jamais accès à Docker. Le clic d'un administrateur (protégé contre le CSRF)
+  crée seulement un fichier de demande vide dans `data/app/updates` ; l'assistant de mise à
+  jour tourne sur l'hôte, sous le propriétaire du dossier de Nimbus (root seulement si ce
+  dossier appartient à root).
+- L'assistant ignore ce que le panneau écrit : il lit lui-même la dernière version publiée sur
+  GitHub (brouillons et préversions exclus), récupère le tag correspondant en HTTPS depuis le
+  dépôt fixé dans `.env` (`UPDATE_REPO`, que le panneau ne peut pas modifier) et avance
+  uniquement (`git merge --ff-only`) : les modifications locales ne sont jamais écrasées. Au
+  pire, un panneau compromis pourrait déclencher la mise à jour vers la dernière version
+  officielle.
+- Base sauvegardée avant chaque mise à jour (permissions `600`), retour arrière automatique
+  si la nouvelle version ne démarre pas, et une version qui a échoué n'est pas retentée
+  automatiquement.
+- Le panneau interroge `api.github.com` deux fois par jour : seule l'adresse IP du serveur
+  est transmise. La vérification se coupe dans *Paramètres › Mises à jour*.
 
 ### Traçabilité
 
 - Journal d'audit : connexions (réussies et échouées, méthode utilisée), changements de
   mot de passe et de 2FA, gestion des comptes, ajouts et suppressions de torrents et de
-  fichiers, liens de partage, flux et règles RSS, réglages (notifications comprises).
+  fichiers, liens de partage, flux et règles RSS, réglages (notifications, règles de partage,
+  sauvegardes, cloud), jetons d'accès créés ou révoqués, sauvegardes créées, téléchargées,
+  supprimées ou restaurées, mises à jour demandées, installées ou échouées.
   Chaque entrée porte l'auteur, la cible et l'IP.
   Conservation configurable, 90 jours par défaut.
 - Journaux applicatifs structurés (JSON). Cookies et en-têtes d'autorisation masqués.
@@ -196,7 +261,9 @@ administrateur malveillant (il a, par conception, accès à tout).
 - Validation de toutes les entrées par schémas (Zod), TypeScript strict.
 - Tests automatisés de la sécurité : traversée de chemins, liens symboliques, CSRF,
   rejeu TOTP, codes de secours à usage unique, cloisonnement (fichiers et RSS),
-  révocation des sessions, en-têtes, chiffrement authentifié, secrets de notification.
+  révocation des sessions, en-têtes, chiffrement authentifié, secrets de notification, jetons
+  d'accès et cloisonnement de l'API compatible qBittorrent, vérification des sauvegardes,
+  chiffrement Web Push (vecteur de la RFC 8291).
 - Dépendances surveillées par Dependabot (npm, images Docker, actions GitHub) ; CI sur
   Node.js 24 et 26.
 

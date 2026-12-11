@@ -12,6 +12,8 @@ export type AuditAction =
   | 'auth.session_revoked'
   | 'auth.passkey_added'
   | 'auth.passkey_removed'
+  | 'auth.token_created'
+  | 'auth.token_revoked'
   | 'user.created'
   | 'user.updated'
   | 'user.deleted'
@@ -28,7 +30,18 @@ export type AuditAction =
   | 'rss.feed_added'
   | 'rss.feed_removed'
   | 'rss.rule_saved'
-  | 'rss.rule_removed';
+  | 'rss.rule_removed'
+  | 'settings.updates_updated'
+  | 'settings.seeding_updated'
+  | 'settings.backups_updated'
+  | 'settings.cloud_updated'
+  | 'backup.created'
+  | 'backup.deleted'
+  | 'backup.downloaded'
+  | 'backup.restored'
+  | 'update.requested'
+  | 'update.installed'
+  | 'update.failed';
 
 export interface AuditEntry {
   id: number;

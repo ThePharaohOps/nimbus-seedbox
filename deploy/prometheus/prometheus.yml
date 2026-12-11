@@ -1,0 +1,21 @@
+# Collecte des métriques de Nimbus par Prometheus (exemple).
+#
+# 1. Dans Nimbus (compte administrateur) : Paramètres → Applications → Nouveau jeton,
+#    usage « Métriques Prometheus ».
+# 2. Enregistrez le jeton dans un fichier lisible par Prometheus seulement, par exemple
+#    /etc/prometheus/nimbus-token (chmod 600).
+# 3. Remplacez seedbox.example.com par l'adresse du panneau, puis rechargez Prometheus.
+#
+# Tableau de bord Grafana correspondant : deploy/grafana/nimbus-dashboard.json
+# (Dashboards → New → Import).
+
+scrape_configs:
+  - job_name: nimbus
+    scheme: https
+    metrics_path: /metrics
+    scrape_interval: 30s
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/nimbus-token
+    static_configs:
+      - targets: ['seedbox.example.com']

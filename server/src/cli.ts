@@ -13,6 +13,7 @@ import {
   readIniValue,
   upsertIniValues,
 } from './qbt-config.ts';
+import { createBackup } from './services/backups.ts';
 import { USERNAME_RE } from './services/users.ts';
 
 const HELP = `Nimbus — outils d'administration
@@ -25,6 +26,8 @@ Usage : node server/dist/cli.js <commande> [options]
   disable-2fa <nom>                Désactive la double authentification et les passkeys d'un compte
   enable-user <nom>                Réactive un compte désactivé
   delete-user <nom>                Supprime un compte sans fichiers (sinon : interface web)
+  backup [--keep 20]               Sauvegarde la base dans /data/backups (garde les N dernières)
+  restore <sauvegarde>             Prépare la restauration d'une sauvegarde (appliquée au redémarrage)
   qbt-init                         Prépare qBittorrent.conf (utilisé par docker compose)
 `;
 
@@ -77,7 +80,11 @@ function qbtInit(): void {
 async function main(): Promise<void> {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { admin: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h' } },
+    options: {
+      admin: { type: 'boolean', default: false },
+      keep: { type: 'string', default: '20' },
+      help: { type: 'boolean', short: 'h' },
+    },
   });
   const [command, name] = positionals;
   if (!command || values.help) {
@@ -188,6 +195,24 @@ async function main(): Promise<void> {
       if (fs.existsSync(dir)) fs.rmdirSync(dir);
       ctx.audit.record({ action: 'user.deleted', username: 'cli', target: user.username });
       console.log(`✔ Compte « ${user.username} » supprimé`);
+      break;
+    }
+    case 'backup': {
+      const keep = Number(values.keep);
+      if (!Number.isInteger(keep) || keep < 1 || keep > 100) fail('--keep : nombre entre 1 et 100');
+      const backup = createBackup(db, config.dataDir, { version: config.version, kind: 'manual', keep });
+      console.log(`✔ Base sauvegardée : ${path.join(config.dataDir, 'backups', backup.name)}`);
+      break;
+    }
+    case 'restore': {
+      // Nom d'une sauvegarde du dossier /data/backups, ou chemin d'un fichier.
+      if (!name) fail('Sauvegarde manquante : nom (voir /data/backups) ou chemin du fichier');
+      const record = { username: 'cli', ip: null, source: path.basename(name) };
+      const known = ctx.backups.list().some((b) => b.name === name);
+      if (known) await ctx.backups.stageFromBackup(name, record);
+      else if (fs.existsSync(name)) await ctx.backups.stageFromUpload(fs.createReadStream(name), record);
+      else fail(`Sauvegarde introuvable : ${name}`);
+      console.log('✔ Restauration prête : redémarrez le panneau (docker compose restart app)');
       break;
     }
     default:

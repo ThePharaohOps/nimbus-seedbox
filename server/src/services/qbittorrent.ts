@@ -120,6 +120,15 @@ export interface QbtPeer {
 
 export type QbtProperties = Record<string, unknown>;
 
+/** Tâche de création de .torrent (qBittorrent 5). */
+export interface QbtCreatorTask {
+  taskID: string;
+  status: 'Queued' | 'Running' | 'Finished' | 'Failed';
+  /** De 0 à 100, pendant la création. */
+  progress?: number;
+  errorMessage?: string;
+}
+
 /** Article d'un flux RSS (qBittorrent ≥ 4.1). */
 export interface QbtRssArticle {
   id: string;
@@ -325,6 +334,8 @@ export class QBittorrentClient {
     stopped: boolean;
     sequential: boolean;
     firstLastPiecePrio: boolean;
+    /** « Original » : fichiers déjà présents dans `savePath`, sous leur nom d'origine. */
+    contentLayout?: 'Original';
   }): Promise<{ added: number; failed: number }> {
     const form = new FormData();
     if (options.urls.length) form.set('urls', options.urls.join('\n'));
@@ -338,6 +349,7 @@ export class QBittorrentClient {
     form.set('paused', String(options.stopped));
     form.set('sequentialDownload', String(options.sequential));
     form.set('firstLastPiecePrio', String(options.firstLastPiecePrio));
+    if (options.contentLayout) form.set('contentLayout', options.contentLayout);
     const response = await this.request('/api/v2/torrents/add', { method: 'POST', body: form, timeoutMs: 60_000 });
     const text = await response.text();
     try {
@@ -361,6 +373,33 @@ export class QBittorrentClient {
 
   deleteTorrents(hashes: string[], deleteFiles: boolean): Promise<void> {
     return this.#post('/api/v2/torrents/delete', { hashes: hashes.join('|'), deleteFiles });
+  }
+
+  setCategory(hashes: string[], category: string): Promise<void> {
+    return this.#post('/api/v2/torrents/setCategory', { hashes: hashes.join('|'), category });
+  }
+
+  /** Position dans la file d'attente (qBittorrent répond 409 si la file est désactivée). */
+  queue(action: 'topPrio' | 'bottomPrio' | 'increasePrio' | 'decreasePrio', hashes: string[]): Promise<void> {
+    return this.#post(`/api/v2/torrents/${action}`, { hashes: hashes.join('|') });
+  }
+
+  setForceStart(hashes: string[], value: boolean): Promise<void> {
+    return this.#post('/api/v2/torrents/setForceStart', { hashes: hashes.join('|'), value });
+  }
+
+  /** Objectifs de partage d'un torrent (-2 : réglage global, -1 : illimité). */
+  setShareLimits(
+    hashes: string[],
+    limits: { ratioLimit: number; seedingTimeLimit: number; inactiveSeedingTimeLimit: number },
+  ): Promise<void> {
+    return this.#post('/api/v2/torrents/setShareLimits', { hashes: hashes.join('|'), ...limits });
+  }
+
+  /** Limite de débit par torrent, en octets/s (0 : illimité). */
+  setSpeedLimit(direction: 'download' | 'upload', hashes: string[], limit: number): Promise<void> {
+    const endpoint = direction === 'download' ? 'setDownloadLimit' : 'setUploadLimit';
+    return this.#post(`/api/v2/torrents/${endpoint}`, { hashes: hashes.join('|'), limit });
   }
 
   properties(hash: string): Promise<QbtProperties> {
@@ -416,8 +455,54 @@ export class QBittorrentClient {
     }
   }
 
-  removeCategory(name: string): Promise<void> {
-    return this.#post('/api/v2/torrents/removeCategories', { categories: name });
+  removeCategories(names: string[]): Promise<void> {
+    return this.#post('/api/v2/torrents/removeCategories', { categories: names.join('\n') });
+  }
+
+  // --- Création de .torrent (qBittorrent 5) ---------------------------------------------
+
+  /**
+   * Lance la création d'un .torrent ; renvoie l'identifiant de la tâche. Le torrent n'est pas
+   * ajouté par qBittorrent (il le serait sans catégorie, donc sans propriétaire).
+   */
+  async createTorrent(options: {
+    sourcePath: string;
+    private: boolean;
+    trackers: string[];
+    comment: string;
+  }): Promise<string> {
+    const response = await this.request('/api/v2/torrentcreator/addTask', {
+      method: 'POST',
+      form: {
+        sourcePath: options.sourcePath,
+        private: options.private,
+        trackers: options.trackers.join('|'),
+        comment: options.comment || undefined,
+        format: 'v1', // le plus compatible (trackers privés, anciens clients)
+        startSeeding: false,
+      },
+    });
+    return ((await response.json()) as { taskID: string }).taskID;
+  }
+
+  /** État d'une tâche de création, ou null si qBittorrent ne la connaît plus. */
+  async torrentCreatorStatus(taskId: string): Promise<QbtCreatorTask | null> {
+    try {
+      const tasks = await this.#json<QbtCreatorTask[]>('/api/v2/torrentcreator/status', { query: { taskID: taskId } });
+      return tasks[0] ?? null;
+    } catch (error) {
+      if (error instanceof QbtError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async torrentCreatorFile(taskId: string): Promise<Buffer> {
+    const response = await this.request('/api/v2/torrentcreator/torrentFile', { query: { taskID: taskId } });
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  deleteTorrentCreatorTask(taskId: string): Promise<void> {
+    return this.#post('/api/v2/torrentcreator/deleteTask', { taskID: taskId });
   }
 
   async setAltSpeed(enabled: boolean): Promise<void> {

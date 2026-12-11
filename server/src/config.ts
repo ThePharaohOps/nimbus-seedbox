@@ -41,6 +41,16 @@ const EnvSchema = z.object({
   // Protection de l'IP : « warp » (docker-compose.warp.yml), « vpn » (Gluetun) ou « none ».
   PRIVACY_MODE: z.enum(['none', 'warp', 'vpn']).default('none'),
   WARP_STATUS_FILE: z.string().optional(),
+  // Dépôt GitHub dont les releases sont suivies (à changer pour un fork).
+  UPDATE_REPO: z
+    .string()
+    .regex(/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/, 'UPDATE_REPO doit être de la forme propriétaire/dépôt')
+    .default('ThePharaohOps/nimbus-seedbox'),
+  // Envoi vers le cloud (docker-compose.rclone.yml) : API de contrôle de rclone.
+  RCLONE_URL: z.url({ protocol: /^https?$/ }).optional(),
+  RCLONE_USER: z.string().min(1).default('nimbus'),
+  RCLONE_PASS: z.string().optional(),
+  RCLONE_DOWNLOADS_DIR: z.string().default('/downloads'),
 });
 
 export interface Config {
@@ -71,6 +81,9 @@ export interface Config {
   sharesEnabled: boolean;
   pollIntervalMs: number;
   privacy: { mode: 'none' | 'warp' | 'vpn'; warpStatusFile: string | null };
+  updateRepo: string;
+  /** rclone (envoi vers le cloud), null quand l'option n'est pas activée. */
+  rclone: { url: string; username: string; password: string; downloadsDir: string } | null;
 }
 
 function readVersion(): string {
@@ -102,6 +115,9 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   const publicOrigin = e.PUBLIC_URL ? new URL(e.PUBLIC_URL).origin : null;
   const cookieSecure = publicOrigin?.startsWith('https://') ?? false;
   const webDist = e.WEB_DIST ? path.resolve(e.WEB_DIST) : null;
+  if (e.RCLONE_URL && !e.RCLONE_PASS) {
+    throw new Error('Configuration invalide : RCLONE_PASS est obligatoire avec RCLONE_URL');
+  }
 
   return {
     env: e.NODE_ENV,
@@ -131,5 +147,15 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     sharesEnabled: e.SHARES_ENABLED,
     pollIntervalMs: e.POLL_INTERVAL_MS,
     privacy: { mode: e.PRIVACY_MODE, warpStatusFile: e.WARP_STATUS_FILE ?? null },
+    updateRepo: e.UPDATE_REPO,
+    rclone:
+      e.RCLONE_URL && e.RCLONE_PASS
+        ? {
+            url: e.RCLONE_URL.replace(/\/+$/, ''),
+            username: e.RCLONE_USER,
+            password: e.RCLONE_PASS,
+            downloadsDir: path.posix.resolve(e.RCLONE_DOWNLOADS_DIR),
+          }
+        : null,
   };
 }

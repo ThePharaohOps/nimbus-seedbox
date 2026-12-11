@@ -8,6 +8,9 @@ export interface User {
   mustChangePassword: boolean;
   twoFactorEnabled: boolean;
   quotaBytes: number | null;
+  /** Débit maximal en octets/s (null : illimité). */
+  downloadLimit: number | null;
+  uploadLimit: number | null;
   createdAt: number;
   lastLoginAt: number | null;
 }
@@ -32,6 +35,107 @@ export interface Passkey {
   backedUp: boolean;
   createdAt: number;
   lastUsedAt: number | null;
+}
+
+/** Usages d'un jeton d'accès : applications compatibles qBittorrent, métriques Prometheus. */
+export type TokenScope = 'torrents' | 'metrics';
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  scopes: TokenScope[];
+  createdAt: number;
+  expiresAt: number | null;
+  lastUsedAt: number | null;
+  lastUsedIp: string | null;
+}
+
+export interface ApiTokensState {
+  tokens: ApiToken[];
+  /** Pour configurer Sonarr, Radarr… : base d'URL et dossier de l'utilisateur vu par qBittorrent. */
+  compat: { basePath: string; savePath: string };
+}
+
+export type SeedingAction = 'stop' | 'delete' | 'delete_files';
+
+/** Règle de partage de l'utilisateur : objectif (ratio ou jours, null = ignoré) et action. */
+export interface SeedingRule {
+  enabled: boolean;
+  ratio: number | null;
+  days: number | null;
+  action: SeedingAction;
+}
+
+export type BackupKind = 'manual' | 'auto' | 'pre-update' | 'pre-restore';
+
+export interface Backup {
+  name: string;
+  kind: BackupKind;
+  version: string;
+  createdAt: number;
+  size: number;
+}
+
+export interface BackupSettings {
+  auto: boolean;
+  keep: number;
+}
+
+/** Création d'un .torrent sur la seedbox (suivie par le panneau). */
+export interface TorrentCreation {
+  id: string;
+  name: string;
+  state: 'queued' | 'running' | 'done' | 'failed';
+  progress: number;
+  error: string | null;
+  seed: boolean;
+  /** Partage demandé mais refusé (quota atteint…). */
+  seedError: string | null;
+  createdAt: number;
+}
+
+/** Envoi vers le cloud (rclone). */
+export type CloudUploadState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export interface CloudUpload {
+  id: number;
+  userId: number;
+  username: string;
+  hash: string;
+  name: string;
+  /** « remote:dossier/utilisateur/nom ». */
+  destination: string;
+  origin: 'auto' | 'manual';
+  state: CloudUploadState;
+  bytes: number;
+  totalBytes: number;
+  speed: number;
+  error: string | null;
+  createdAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+}
+
+export interface CloudAvailability {
+  /** Option activée sur le serveur (docker-compose.rclone.yml). */
+  enabled: boolean;
+  /** Destination choisie : les envois sont possibles. */
+  configured: boolean;
+  auto: boolean;
+}
+
+export interface CloudSettings {
+  remote: string | null;
+  folder: string;
+  auto: boolean;
+}
+
+export interface CloudStatus {
+  enabled: boolean;
+  connected: boolean;
+  version: string | null;
+  remotes: string[];
+  error: string | null;
 }
 
 export interface Me {
@@ -257,6 +361,13 @@ export interface TorrentSettings {
   up_limit: number;
   alt_dl_limit: number;
   alt_up_limit: number;
+  scheduler_enabled: boolean;
+  schedule_from_hour: number;
+  schedule_from_min: number;
+  schedule_to_hour: number;
+  schedule_to_min: number;
+  /** 0 : tous les jours, 1 : en semaine, 2 : le week-end, 3 à 9 : du lundi au dimanche. */
+  scheduler_days: number;
   queueing_enabled: boolean;
   max_active_downloads: number;
   max_active_uploads: number;
@@ -317,7 +428,58 @@ export interface RssState {
 }
 
 export type NotificationChannel = 'ntfy' | 'discord' | 'telegram' | 'webhook';
-export type NotificationEvent = 'torrentCompleted' | 'tunnel' | 'diskLow' | 'loginBlocked';
+export type NotificationEvent = 'torrentCompleted' | 'tunnel' | 'diskLow' | 'loginBlocked' | 'updates';
+
+/** Appareil abonné aux notifications push. */
+export interface PushDevice {
+  id: number;
+  device: string | null;
+  events: NotificationEvent[];
+  lang: 'fr' | 'en';
+  createdAt: number;
+  lastSuccessAt: number | null;
+}
+
+export interface PushInfo {
+  /** Clé publique VAPID du serveur. */
+  publicKey: string;
+  /** Évènements que ce compte peut recevoir. */
+  events: NotificationEvent[];
+  /** Appareils abonnés de ce compte. */
+  devices: number;
+}
+
+export interface ReleaseInfo {
+  version: string;
+  notes: string;
+  url: string;
+  publishedAt: number | null;
+}
+
+export type UpdateRunState = 'running' | 'success' | 'failed' | 'rolled-back' | 'up-to-date';
+
+export interface UpdateRun {
+  id: string;
+  state: UpdateRunState;
+  from: string | null;
+  to: string | null;
+  startedAt: number | null;
+  finishedAt: number | null;
+  code: string | null;
+}
+
+export interface UpdateState {
+  current: string;
+  latest: ReleaseInfo | null;
+  available: boolean;
+  checkedAt: number | null;
+  error: 'unreachable' | 'rate-limited' | 'no-release' | 'invalid-response' | null;
+  settings: { check: boolean; auto: boolean };
+  agent: { installed: boolean; lastSeen: number | null };
+  pending: { since: number } | null;
+  run: UpdateRun | null;
+  repo: string;
+}
 
 /** Réglages de notification tels que renvoyés par le serveur (sans les secrets). */
 export interface NotificationSettings {

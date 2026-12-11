@@ -3,7 +3,6 @@ import {
   Cloud,
   Download,
   Fingerprint,
-  KeyRound,
   Laptop,
   LogOut,
   Plus,
@@ -14,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PasswordPrompt } from '../../components/PasswordPrompt.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { useConfirm } from '../../components/ui/confirm.tsx';
 import { CopyButton } from '../../components/ui/copy.tsx';
@@ -359,84 +359,6 @@ function TwoFactorSetup({ open, onClose }: { open: boolean; onClose: () => void 
           )}
         </div>
       )}
-    </Modal>
-  );
-}
-
-function PasswordPrompt({
-  open,
-  title,
-  description,
-  confirmLabel,
-  danger,
-  onClose,
-  onConfirm,
-}: {
-  open: boolean;
-  title: string;
-  description: string;
-  confirmLabel: string;
-  danger?: boolean;
-  onClose: () => void;
-  onConfirm: (password: string) => Promise<void>;
-}) {
-  const t = useMessages(messages);
-  const c = useMessages(commonMessages);
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (open) {
-      setPassword('');
-      setError(null);
-    }
-  }, [open]);
-  const submit = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await onConfirm(password);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.actionFailed);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      locked={busy}
-      width="sm"
-      icon={<KeyRound />}
-      title={title}
-      description={description}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
-            {c.cancel}
-          </Button>
-          <Button variant={danger ? 'danger' : 'primary'} onClick={submit} loading={busy} disabled={!password}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        {error && <Banner tone="critical">{error}</Banner>}
-        <Field label={t.password}>
-          {(id) => (
-            <PasswordInput
-              id={id}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && password && void submit()}
-              autoComplete="current-password"
-              autoFocus
-            />
-          )}
-        </Field>
-      </div>
     </Modal>
   );
 }

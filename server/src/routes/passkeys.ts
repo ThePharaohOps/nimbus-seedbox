@@ -2,9 +2,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { HttpError, badRequest, conflict, forbidden, notFound, parse, unauthorized } from '../errors.ts';
-import { verifyPassword } from '../lib/password.ts';
 import { ALGORITHMS, WebAuthnError, verifyAuthentication, verifyRegistration } from '../lib/webauthn.ts';
-import { currentUser, requireUser } from '../plugins/auth.ts';
+import { confirmPassword, currentUser, requireUser } from '../plugins/auth.ts';
 import { MAX_PASSKEYS_PER_USER, toPublicPasskey } from '../services/passkeys.ts';
 import { authLimit, completeLogin } from './auth.ts';
 
@@ -72,11 +71,7 @@ export async function passkeyRoutes(app: FastifyInstance, ctx: AppContext): Prom
 
   /** Options de création : le mot de passe est redemandé (une session volée ne suffit pas). */
   app.post('/passkeys/options', { preHandler: requireUser(), config: authLimit }, async (request) => {
-    const { password } = parse(RegisterOptionsBody, request.body);
-    const actor = currentUser(request);
-    const user = users.findById(actor.id)!;
-    if (!(await verifyPassword(password, user.password_hash)))
-      throw badRequest('Mot de passe incorrect', 'INVALID_PASSWORD');
+    const user = await confirmPassword(ctx, request, parse(RegisterOptionsBody, request.body).password);
     if (passkeys.count(user.id) >= MAX_PASSKEYS_PER_USER) {
       throw badRequest(`${MAX_PASSKEYS_PER_USER} passkeys au maximum par compte`, 'TOO_MANY_PASSKEYS');
     }

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppContext } from '../context.ts';
-import { forbidden, unauthorized } from '../errors.ts';
+import { badRequest, forbidden, unauthorized } from '../errors.ts';
+import { verifyPassword } from '../lib/password.ts';
 import type { Role, UserRow } from '../services/users.ts';
 
 export interface AuthUser {
@@ -18,7 +19,7 @@ declare module 'fastify' {
   }
 }
 
-function toAuthUser(row: UserRow): AuthUser {
+export function toAuthUser(row: UserRow): AuthUser {
   return {
     id: row.id,
     username: row.username,
@@ -76,6 +77,15 @@ export function requireUser(options: { allowPendingPasswordChange?: boolean } = 
 export async function requireAdmin(request: FastifyRequest): Promise<void> {
   await requireUser()(request);
   if (request.user?.role !== 'admin') throw forbidden('Accès réservé aux administrateurs');
+}
+
+/** Redemande le mot de passe avant une action sensible : une session volée ne suffit pas. */
+export async function confirmPassword(ctx: AppContext, request: FastifyRequest, password: string): Promise<UserRow> {
+  const user = ctx.users.findById(currentUser(request).id);
+  if (!user || !(await verifyPassword(password, user.password_hash))) {
+    throw badRequest('Mot de passe incorrect', 'INVALID_PASSWORD');
+  }
+  return user;
 }
 
 /** Utilisateur courant (à n'appeler qu'après une garde). */
