@@ -44,8 +44,20 @@ Docker.
     <td width="50%"><img src="docs/screenshots/fr/torrent-details.png" alt="Détails d’un torrent : statistiques, fichiers, trackers et pairs"><br><sub>Détails d’un torrent : statistiques, fichiers, trackers et pairs</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/fr/create-torrent.png" alt="Création d’un .torrent depuis un fichier ou un dossier, partagé tout de suite"><br><sub>Création d’un .torrent depuis un fichier ou un dossier, partagé tout de suite</sub></td>
     <td width="50%"><img src="docs/screenshots/fr/player.jpg" alt="Lecture dans le navigateur avec sous-titres"><br><sub>Lecture dans le navigateur avec sous-titres</sub></td>
-    <td width="50%"><img src="docs/screenshots/fr/users.png" alt="Multi-utilisateur : espaces cloisonnés et quotas"><br><sub>Multi-utilisateur : espaces cloisonnés et quotas</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fr/users.png" alt="Multi-utilisateur : espaces cloisonnés, quotas et débits par utilisateur"><br><sub>Multi-utilisateur : espaces cloisonnés, quotas et débits par utilisateur</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/server.png" alt="Limites de vitesse et planification de la vitesse réduite"><br><sub>Limites de vitesse et planification de la vitesse réduite</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fr/applications.png" alt="Applications : jetons d’accès pour Sonarr, Radarr, Prowlarr et Prometheus"><br><sub>Applications : jetons d’accès pour Sonarr, Radarr, Prowlarr et Prometheus</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/cloud.png" alt="Envoi vers le cloud avec rclone, automatique ou à la demande"><br><sub>Envoi vers le cloud avec rclone, automatique ou à la demande</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fr/backups.png" alt="Sauvegardes de la base : manuelles, quotidiennes et avant chaque mise à jour"><br><sub>Sauvegardes de la base : manuelles, quotidiennes et avant chaque mise à jour</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/updates.png" alt="Mises à jour depuis l’interface, avec retour arrière automatique"><br><sub>Mises à jour depuis l’interface, avec retour arrière automatique</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/fr/dashboard-light.png" alt="Thème clair"><br><sub>Thème clair</sub></td>

@@ -43,8 +43,20 @@ command with Docker.
     <td width="50%"><img src="docs/screenshots/en/torrent-details.png" alt="Torrent details: stats, files, trackers and peers"><br><sub>Torrent details: stats, files, trackers and peers</sub></td>
   </tr>
   <tr>
+    <td width="50%"><img src="docs/screenshots/en/create-torrent.png" alt="Create a .torrent from a file or folder and seed it right away"><br><sub>Create a .torrent from a file or folder and seed it right away</sub></td>
     <td width="50%"><img src="docs/screenshots/en/player.jpg" alt="In-browser playback with subtitles"><br><sub>In-browser playback with subtitles</sub></td>
-    <td width="50%"><img src="docs/screenshots/en/users.png" alt="Multi-user: isolated spaces and quotas"><br><sub>Multi-user: isolated spaces and quotas</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/users.png" alt="Multi-user: isolated spaces, quotas and per-user speed limits"><br><sub>Multi-user: isolated spaces, quotas and per-user speed limits</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/server.png" alt="Speed limits and reduced-speed scheduling"><br><sub>Speed limits and reduced-speed scheduling</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/applications.png" alt="Apps: access tokens for Sonarr, Radarr, Prowlarr and Prometheus"><br><sub>Apps: access tokens for Sonarr, Radarr, Prowlarr and Prometheus</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/cloud.png" alt="Cloud upload with rclone, automatic or on demand"><br><sub>Cloud upload with rclone, automatic or on demand</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/backups.png" alt="Database backups: manual, daily and before every update"><br><sub>Database backups: manual, daily and before every update</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/updates.png" alt="Updates from the interface, with automatic rollback"><br><sub>Updates from the interface, with automatic rollback</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/en/dashboard-light.png" alt="Light theme"><br><sub>Light theme</sub></td>
