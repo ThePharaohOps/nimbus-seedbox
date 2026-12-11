@@ -128,6 +128,7 @@ command with Docker.
 | Engine | qBittorrent-nox 5.3 / libtorrent 2.1 (linuxserver.io image) |
 | Privacy | Official Cloudflare WARP client or Gluetun (VPN), nftables kill-switch |
 | Containers | Docker Compose: separate networks, read-only file systems, no Linux capabilities, unprivileged user |
+| Cloud (optional) | rclone 1.76 in its own container: reachable by the panel only, downloads mounted read-only |
 
 The panel tracks qBittorrent's state through its incremental sync API (`sync/maindata`):
 a single lightweight request every two seconds, no matter how many users are logged in.
@@ -337,7 +338,8 @@ In *Settings › Notifications*, everyone can turn on notifications for their de
 Android; on iPhone and iPad, from the app added to the Home Screen). Each user gets their own
 finished downloads; administrators can also receive server alerts. No third-party account:
 messages are end-to-end encrypted for the device (Web Push, RFC 8291) and the panel must be
-served over HTTPS.
+served over HTTPS. Brave turns off the push service by default: enable *Use Google services
+for push messaging* in `brave://settings/privacy`.
 
 ## Configuration
 
@@ -524,9 +526,9 @@ nimbus/
 │   └── index.ts       startup
 ├── server/test/       unit and integration tests (Vitest)
 ├── web/src/
-│   ├── pages/         dashboard, torrents, files, shares, settings, login
+│   ├── pages/         dashboard, torrents, files, RSS, shares, settings, login
 │   ├── components/    interface (ui/), torrents/, files/, rate chart, privacy
-│   └── lib/           API client, queries, formatting, theme, translations (i18n)
+│   └── lib/           API client, queries, formatting, theme, translations (i18n), push notifications
 ├── deploy/
 │   ├── nginx/         vhosts (direct access and behind Cloudflare)
 │   ├── caddy/         Caddyfile (automatic HTTPS)
