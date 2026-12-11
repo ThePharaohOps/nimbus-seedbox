@@ -3,6 +3,14 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Speed scheduler: changing only the hour of a time (20:00 → 19:00) was ignored by
+  qBittorrent, which only applies a time when the hour and minutes arrive together.
+- English interface: the cron example in *Settings › Updates* showed a French path.
+
 ## [1.3.0] - 2026-12-11
 
 ### Added
@@ -146,6 +154,7 @@ First public release: panel for qBittorrent with dashboard, torrents, trackers, 
 in-browser playback, share links, multi-user isolation and quotas, Argon2id, TOTP 2FA,
 audit log, and the WARP and VPN privacy options.
 
+[Unreleased]: https://github.com/ThePharaohOps/nimbus-seedbox/compare/v1.3.0...HEAD
 [1.3.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.3.0
 [1.2.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.2.0
 [1.1.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.1.0

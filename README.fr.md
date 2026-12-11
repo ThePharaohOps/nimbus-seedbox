@@ -519,7 +519,7 @@ npm run dev                           # API sur :8080, interface sur http://loca
 | Commande | Effet |
 |---|---|
 | `npm run dev` | API (rechargement à chaud, TypeScript exécuté nativement par Node) et interface (Vite) |
-| `npm test` | 286 tests : vecteurs RFC 6238 et RFC 8291 (chiffrement Web Push), passkeys WebAuthn (authentificateur logiciel, tentatives de fraude), Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, vérification des versions et assistant de mise à jour (réussite, retour arrière, dépôt divergent), API compatible qBittorrent, sauvegarde et restauration, règles de partage, répartition des débits, envois vers le cloud, métriques Prometheus, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
+| `npm test` | 288 tests : vecteurs RFC 6238 et RFC 8291 (chiffrement Web Push), passkeys WebAuthn (authentificateur logiciel, tentatives de fraude), Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, vérification des versions et assistant de mise à jour (réussite, retour arrière, dépôt divergent), API compatible qBittorrent, sauvegarde et restauration, règles de partage, répartition des débits, envois vers le cloud, métriques Prometheus, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
 | `npm run typecheck` | Vérification TypeScript stricte du serveur et de l'interface |
 | `npm run format:check` | Vérification du formatage (Prettier) |
 | `npm run build` | Build de production (interface + serveur) |

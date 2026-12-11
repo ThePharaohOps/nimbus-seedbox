@@ -56,6 +56,7 @@ const messages = defineMessages({
     manualTitle: 'Installation depuis l’interface',
     manualText: 'Installez une fois l’assistant de mise à jour sur le serveur (systemd), depuis le dossier de Nimbus :',
     manualCron: 'Sans systemd (NAS…), une tâche cron fait le même travail :',
+    cronLine: '* * * * * /chemin/vers/nimbus/scripts/update.sh --service',
     manualHand: 'Ou mettez à jour à la main :',
     progressTitle: (v: string) => `Mise à jour vers la version ${v}`,
     waiting: 'Demande envoyée : en attente de l’assistant…',
@@ -138,6 +139,7 @@ const messages = defineMessages({
     manualTitle: 'Updating from the interface',
     manualText: 'Install the update assistant on the server once (systemd), from the Nimbus folder:',
     manualCron: 'Without systemd (NAS…), a cron job does the same:',
+    cronLine: '* * * * * /path/to/nimbus/scripts/update.sh --service',
     manualHand: 'Or update by hand:',
     progressTitle: (v: string) => `Updating to version ${v}`,
     waiting: 'Request sent: waiting for the assistant…',
@@ -647,7 +649,7 @@ export function UpdatesPage() {
               <p className="text-ink-3">{t.manualText}</p>
               <Command value="sudo ./scripts/update.sh --install-service" />
               <p className="text-ink-3">{t.manualCron}</p>
-              <Command value="* * * * * /chemin/vers/nimbus/scripts/update.sh --service" />
+              <Command value={t.cronLine} />
             </div>
           )}
           {run ? (

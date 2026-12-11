@@ -104,3 +104,40 @@ describe('limites par utilisateur', () => {
     expect(qbt.callsTo('setSpeedLimit')).toEqual([['download', ['a'.repeat(40), 'b'.repeat(40)], 0]]);
   });
 });
+
+describe('planificateur de la vitesse réduite', () => {
+  let t: TestApp;
+  let qbt: FakeQbt;
+  let admin: SessionClient;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    qbt = new FakeQbt().install(t.ctx);
+    qbt.prefs = {
+      ...qbt.prefs,
+      schedule_from_hour: 8,
+      schedule_from_min: 30,
+      schedule_to_hour: 20,
+      schedule_to_min: 0,
+    };
+    admin = (await createUser(t, 'chef', { role: 'admin' })).call;
+  });
+
+  afterAll(() => t.close());
+
+  it('envoie toujours l’heure et les minutes ensemble, que qBittorrent exige', async () => {
+    const res = await admin('PATCH', '/api/settings/torrent', { schedule_to_hour: 19, scheduler_enabled: true });
+    expect(res.statusCode).toBe(200);
+    expect(qbt.callsTo('setPreferences')).toEqual([
+      [{ schedule_to_hour: 19, schedule_to_min: 0, scheduler_enabled: true }],
+    ]);
+  });
+
+  it('transmet tel quel un réglage complet', async () => {
+    qbt.calls.length = 0;
+    await admin('PATCH', '/api/settings/torrent', { schedule_from_hour: 7, schedule_from_min: 0, scheduler_days: 1 });
+    expect(qbt.callsTo('setPreferences')).toEqual([
+      [{ schedule_from_hour: 7, schedule_from_min: 0, scheduler_days: 1 }],
+    ]);
+  });
+});

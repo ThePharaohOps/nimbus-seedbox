@@ -55,6 +55,30 @@ const SettingsBody = z
 
 const SETTINGS_KEYS = Object.keys(SettingsBody.shape);
 
+const SCHEDULE_TIMES = [
+  ['schedule_from_hour', 'schedule_from_min'],
+  ['schedule_to_hour', 'schedule_to_min'],
+] as const;
+
+/**
+ * qBittorrent ignore une heure du planificateur si l'heure et les minutes n'arrivent pas
+ * ensemble : une heure modifiée à moitié (20:00 → 19:00 ne change que l'heure) est complétée
+ * par la valeur actuelle.
+ */
+async function withScheduleTimes(
+  settings: z.infer<typeof SettingsBody>,
+  currentPreferences: () => Promise<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
+  const halves = SCHEDULE_TIMES.filter(
+    ([hour, minute]) => (settings[hour] === undefined) !== (settings[minute] === undefined),
+  );
+  if (halves.length === 0) return settings;
+  const current = await currentPreferences();
+  const complete: Record<string, unknown> = { ...settings };
+  for (const pair of halves) for (const key of pair) complete[key] ??= current[key];
+  return complete;
+}
+
 export async function statsRoutes(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { sync, files, qbt, audit, privacy } = ctx;
 
@@ -159,7 +183,7 @@ export async function statsRoutes(app: FastifyInstance, ctx: AppContext): Promis
     const body = parse(SettingsBody, request.body);
     const keys = Object.keys(body);
     if (keys.length === 0) return { ok: true };
-    await qbt.setPreferences(body);
+    await qbt.setPreferences(await withScheduleTimes(body, () => qbt.preferences()));
     const actor = currentUser(request);
     audit.record({
       action: 'settings.updated',

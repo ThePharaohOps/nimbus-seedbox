@@ -504,7 +504,7 @@ npm run dev                           # API on :8080, interface on http://localh
 | Command | Effect |
 |---|---|
 | `npm run dev` | API (hot reload, TypeScript run natively by Node) and interface (Vite) |
-| `npm test` | 286 tests: RFC 6238 and RFC 8291 (Web Push encryption) vectors, WebAuthn passkeys (software authenticator, tampering attempts), Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, update checks and the update assistant (success, rollback, diverged repository), qBittorrent-compatible API, backup and restore, seeding rules, rate sharing, cloud uploads, Prometheus metrics, API integration (authentication, 2FA, CSRF, isolation, shares) |
+| `npm test` | 288 tests: RFC 6238 and RFC 8291 (Web Push encryption) vectors, WebAuthn passkeys (software authenticator, tampering attempts), Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, update checks and the update assistant (success, rollback, diverged repository), qBittorrent-compatible API, backup and restore, seeding rules, rate sharing, cloud uploads, Prometheus metrics, API integration (authentication, 2FA, CSRF, isolation, shares) |
 | `npm run typecheck` | Strict TypeScript check of the server and the interface |
 | `npm run format:check` | Formatting check (Prettier) |
 | `npm run build` | Production build (interface + server) |
