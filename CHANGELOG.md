@@ -3,7 +3,7 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-11
 
 ### Added
 
@@ -55,6 +55,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   `nimbus-pre-update-…`) and each kind keeps its own number of copies.
 - The database is migrated automatically on startup (tables for access tokens, seeding rules,
   cloud uploads and push subscriptions; per-user speed limits).
+- Upgrading from 1.2.0: run `git pull` then `./scripts/update.sh` from the Nimbus folder (or
+  follow the usual manual steps). For one-click updates afterwards, install the update service
+  once with `sudo ./scripts/update.sh --install-service`.
 - The WARP container is based on Ubuntu 26.04 LTS (supported until 2031) and uses the
   Cloudflare repository matching its Ubuntu release. Dependabot now only proposes LTS
   releases for it: Cloudflare does not publish a repository for interim releases.
@@ -143,7 +146,7 @@ First public release: panel for qBittorrent with dashboard, torrents, trackers, 
 in-browser playback, share links, multi-user isolation and quotas, Argon2id, TOTP 2FA,
 audit log, and the WARP and VPN privacy options.
 
-[Unreleased]: https://github.com/ThePharaohOps/nimbus-seedbox/compare/v1.2.0...HEAD
+[1.3.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.3.0
 [1.2.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.2.0
 [1.1.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.1.0
 [1.0.0]: https://github.com/ThePharaohOps/nimbus-seedbox/tree/2d228d6
