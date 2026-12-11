@@ -361,7 +361,7 @@ All variables live in `.env` (commented template: `.env.example`).
 |---|---|---|
 | `PUBLIC_URL` | — | Exact public URL (CSRF, `Secure` cookies, share links, passkeys) |
 | `APP_NAME` | `Nimbus` | Displayed name (white label) |
-| `NIMBUS_VERSION` | `latest` | Version of the published images (e.g. `1.3.0` to pin it) |
+| `NIMBUS_VERSION` | `latest` | Version of the published images (e.g. `1.3.1` to pin it) |
 | `NIMBUS_BUILD` | — | `1`: the update assistant rebuilds the images on the server instead of downloading them (set by `install.sh --build`) |
 | `UPDATE_REPO` | `ThePharaohOps/nimbus-seedbox` | GitHub repository checked for new versions (a fork, for instance) |
 | `PANEL_BIND` / `PANEL_PORT` | `127.0.0.1` / `8080` | Panel listening address on the host |
