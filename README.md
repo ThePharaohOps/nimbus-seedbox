@@ -7,6 +7,7 @@
   <img alt="Node.js 26" src="https://img.shields.io/badge/Node.js-26-339933?logo=nodedotjs&logoColor=white">
   <img alt="qBittorrent 5.3" src="https://img.shields.io/badge/qBittorrent-5.3-2f67ba?logo=qbittorrent&logoColor=white">
   <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&logoColor=white">
+  <a href="https://www.reddit.com/r/NimbusSeedbox/"><img alt="Reddit community" src="https://img.shields.io/badge/Reddit-r%2FNimbusSeedbox-ff4500?logo=reddit&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -89,7 +90,8 @@ command with Docker.
 10. [Security](#security)
 11. [Development](#development)
 12. [Known limitations](#known-limitations)
-13. [License](#license)
+13. [Community](#community)
+14. [License](#license)
 
 ---
 
@@ -571,6 +573,11 @@ nimbus/
 - With WARP, no incoming connections are possible: qBittorrent shows up as "firewalled"
   and seeds less than with a port-forwarding VPN. Check WARP's terms of use regarding
   peer-to-peer traffic on your side.
+
+## Community
+
+Questions, ideas, or a setup to show? Join [r/NimbusSeedbox](https://www.reddit.com/r/NimbusSeedbox/) on Reddit.
+For a confirmed bug, please open an [issue on GitHub](https://github.com/ThePharaohOps/nimbus-seedbox/issues).
 
 ## License
 

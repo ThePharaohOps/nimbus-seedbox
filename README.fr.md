@@ -7,6 +7,7 @@
   <img alt="Node.js 26" src="https://img.shields.io/badge/Node.js-26-339933?logo=nodedotjs&logoColor=white">
   <img alt="qBittorrent 5.3" src="https://img.shields.io/badge/qBittorrent-5.3-2f67ba?logo=qbittorrent&logoColor=white">
   <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker&logoColor=white">
+  <a href="https://www.reddit.com/r/NimbusSeedbox/"><img alt="Communauté Reddit" src="https://img.shields.io/badge/Reddit-r%2FNimbusSeedbox-ff4500?logo=reddit&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -90,7 +91,8 @@ Docker.
 10. [Sécurité](#sécurité)
 11. [Développement](#développement)
 12. [Limites connues](#limites-connues)
-13. [Licence](#licence)
+13. [Communauté](#communauté)
+14. [Licence](#licence)
 
 ---
 
@@ -587,6 +589,12 @@ nimbus/
 - Avec WARP, aucune connexion entrante n'est possible : qBittorrent apparaît « derrière un
   pare-feu » et partage moins qu'avec un VPN à redirection de port. Les conditions
   d'utilisation de WARP pour le pair à pair sont à vérifier de votre côté.
+
+## Communauté
+
+Une question, une idée, une installation à montrer ? Rejoignez
+[r/NimbusSeedbox](https://www.reddit.com/r/NimbusSeedbox/) sur Reddit (en anglais).
+Pour un bug confirmé, ouvrez plutôt un [ticket sur GitHub](https://github.com/ThePharaohOps/nimbus-seedbox/issues).
 
 ## Licence
 
