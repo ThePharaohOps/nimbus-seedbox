@@ -379,6 +379,30 @@ export class QBittorrentClient {
     return this.#post('/api/v2/torrents/setCategory', { hashes: hashes.join('|'), category });
   }
 
+  addTags(hashes: string[], tags: string[]): Promise<void> {
+    return this.#post('/api/v2/torrents/addTags', { hashes: hashes.join('|'), tags: tags.join(',') });
+  }
+
+  removeTags(hashes: string[], tags: string[]): Promise<void> {
+    return this.#post('/api/v2/torrents/removeTags', { hashes: hashes.join('|'), tags: tags.join(',') });
+  }
+
+  /** Supprime des étiquettes de la liste de qBittorrent (et des torrents qui les portent). */
+  deleteTags(tags: string[]): Promise<void> {
+    return this.#post('/api/v2/torrents/deleteTags', { tags: tags.join(',') });
+  }
+
+  /** Déplace le contenu de torrents vers un dossier existant (en arrière-plan). */
+  setLocation(hashes: string[], location: string): Promise<void> {
+    return this.#post('/api/v2/torrents/setLocation', { hashes: hashes.join('|'), location });
+  }
+
+  /** Renomme un fichier ou un dossier d'un torrent ; chemins relatifs à son dossier (`save_path`). */
+  renamePath(hash: string, kind: 'file' | 'folder', oldPath: string, newPath: string): Promise<void> {
+    const endpoint = kind === 'file' ? 'renameFile' : 'renameFolder';
+    return this.#post(`/api/v2/torrents/${endpoint}`, { hash, oldPath, newPath });
+  }
+
   /** Position dans la file d'attente (qBittorrent répond 409 si la file est désactivée). */
   queue(action: 'topPrio' | 'bottomPrio' | 'increasePrio' | 'decreasePrio', hashes: string[]): Promise<void> {
     return this.#post(`/api/v2/torrents/${action}`, { hashes: hashes.join('|') });

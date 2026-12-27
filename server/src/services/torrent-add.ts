@@ -49,16 +49,19 @@ export function torrentUpload(filename: string, data: Buffer): { name: string; d
   return { name: filename.replace(/[^\w.\- ]+/g, '_').slice(0, 200) || 'fichier.torrent', data };
 }
 
-/** Espace occupé par les torrents d'un utilisateur. */
-export function usedBytes(ctx: AppContext, username: string): number {
-  return ctx.sync.list(categoryFor(username)).reduce((sum, t) => sum + (t.size ?? 0), 0);
+type QuotaUser = Pick<AuthUser, 'id' | 'username' | 'quotaBytes'>;
+
+/** Espace compté dans le quota d'un utilisateur : ses torrents et les archives qu'il a extraites. */
+export function usedBytes(ctx: Pick<AppContext, 'sync' | 'extractor'>, user: Omit<QuotaUser, 'quotaBytes'>): number {
+  const torrents = ctx.sync.list(categoryFor(user.username)).reduce((sum, t) => sum + (t.size ?? 0), 0);
+  return torrents + ctx.extractor.extractedBytes(user.id);
 }
 
-export function quotaReached(ctx: AppContext, user: Pick<AuthUser, 'username' | 'quotaBytes'>): boolean {
-  return user.quotaBytes !== null && usedBytes(ctx, user.username) >= user.quotaBytes;
+export function quotaReached(ctx: AppContext, user: QuotaUser): boolean {
+  return user.quotaBytes !== null && usedBytes(ctx, user) >= user.quotaBytes;
 }
 
-export function assertQuota(ctx: AppContext, user: Pick<AuthUser, 'username' | 'quotaBytes'>): void {
+export function assertQuota(ctx: AppContext, user: QuotaUser): void {
   if (quotaReached(ctx, user)) {
     throw new HttpError(
       403,

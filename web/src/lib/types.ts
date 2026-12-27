@@ -26,6 +26,10 @@ export interface Meta {
   sharesEnabled: boolean;
   /** Passkeys disponibles (PUBLIC_URL défini). */
   passkeys: boolean;
+  /** Conversion des vidéos à la volée (FFmpeg) disponible. */
+  mediaConversion: boolean;
+  /** Extraction d'archives (7-Zip) disponible. */
+  extraction: boolean;
 }
 
 export interface Passkey {
@@ -183,6 +187,7 @@ export interface Torrent {
   path: string | null;
   folder: string | null;
   tracker: string | null;
+  labels: string[];
   sequential: boolean;
   isPrivate: boolean | null;
   availability: number;
@@ -303,6 +308,114 @@ export interface Stats {
 export type FileKindName =
   'video' | 'audio' | 'image' | 'text' | 'subtitle' | 'archive' | 'disc' | 'pdf' | 'other' | 'folder';
 
+/** Où en est la lecture d'un fichier (position de reprise en secondes, 0 : depuis le début). */
+export interface PlaybackProgress {
+  position: number;
+  duration: number;
+  watched: boolean;
+}
+
+export interface UnfinishedPlayback extends PlaybackProgress {
+  path: string;
+  name: string;
+  kind: FileKindName;
+  updatedAt: number;
+}
+
+export interface MediaInfo {
+  /** En secondes (0 : inconnue). */
+  duration: number;
+  video: {
+    index: number;
+    codec: string;
+    mime: string | null;
+    copyable: boolean;
+    width: number;
+    height: number;
+  } | null;
+  audio: AudioTrack[];
+}
+
+export interface AudioTrack {
+  index: number;
+  codec: string;
+  mime: string | null;
+  channels: number;
+  language: string | null;
+  title: string | null;
+}
+
+export interface StorageItem {
+  path: string;
+  name: string;
+  isDir: boolean;
+  kind: FileKindName;
+  size: number;
+  mtime: number;
+}
+
+export interface StorageReport {
+  totalBytes: number;
+  files: number;
+  byKind: { kind: FileKindName; bytes: number; files: number }[];
+  largest: StorageItem[];
+  /** Fichiers et dossiers qui n'appartiennent à aucun torrent. */
+  orphans: StorageItem[];
+  truncated: boolean;
+}
+
+export interface Extraction {
+  id: number;
+  source: string;
+  destination: string | null;
+  origin: 'auto' | 'manual';
+  state: 'queued' | 'running' | 'done' | 'failed';
+  /** De 0 à 100. */
+  progress: number;
+  bytes: number;
+  error: string | null;
+  createdAt: number;
+  finishedAt: number | null;
+}
+
+export interface AccountLimits {
+  quotaBytes: number | null;
+  downloadLimit: number | null;
+  uploadLimit: number | null;
+}
+
+export interface Invitation extends AccountLimits {
+  id: string;
+  /** Null si l'invitation ne peut plus servir. */
+  url: string | null;
+  note: string;
+  createdAt: number;
+  expiresAt: number;
+  acceptedAt: number | null;
+  acceptedBy: string | null;
+}
+
+export interface PublicInvitation {
+  appName: string;
+  quotaBytes: number | null;
+  expiresAt: number;
+}
+
+export type LibraryKind = 'jellyfin' | 'plex';
+
+export interface LibraryInput {
+  kind: LibraryKind | null;
+  url: string;
+  token: string;
+}
+
+export interface LibraryStatus {
+  kind: LibraryKind | null;
+  url: string;
+  hasToken: boolean;
+  last: { at: number; error: string | null } | null;
+}
+
 export interface FileEntry {
   name: string;
   path: string;
@@ -310,6 +423,7 @@ export interface FileEntry {
   kind: FileKindName;
   size: number;
   mtime: number;
+  progress: PlaybackProgress | null;
 }
 
 export interface Share {

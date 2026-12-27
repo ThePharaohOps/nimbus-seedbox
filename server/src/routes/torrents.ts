@@ -7,6 +7,7 @@ import { trackerUrlError } from '../lib/trackers.ts';
 import { currentUser, requireUser, type AuthUser } from '../plugins/auth.ts';
 import { QbtError, type QbtTorrent } from '../services/qbittorrent.ts';
 import { addTorrentsForUser, assertMagnet, assertTrackerUrls, torrentUpload } from '../services/torrent-add.ts';
+import { LabelName, updateLabels } from '../services/labels.ts';
 import { HASH_RE, toTorrentDto } from '../services/torrent-view.ts';
 import { categoryFor, ownsCategory } from '../services/ownership.ts';
 
@@ -16,6 +17,12 @@ const ActionBody = z.object({
   hashes: z.array(z.string().toLowerCase().regex(HASH_RE, 'Identifiant de torrent invalide')).min(1).max(500),
   action: z.enum(['start', 'stop', 'recheck', 'reannounce', 'delete']),
   deleteFiles: z.boolean().default(false),
+});
+
+const LabelsBody = z.object({
+  hashes: z.array(z.string().toLowerCase().regex(HASH_RE, 'Identifiant de torrent invalide')).min(1).max(500),
+  add: z.array(LabelName).max(20).default([]),
+  remove: z.array(LabelName).max(20).default([]),
 });
 
 const PriorityBody = z.object({
@@ -158,6 +165,16 @@ export async function torrentRoutes(app: FastifyInstance, ctx: AppContext): Prom
       await qbt.control(body.action, hashes);
     }
     await sync.refresh();
+    return { ok: true };
+  });
+
+  app.post('/labels', async (request) => {
+    const user = currentUser(request);
+    ensureConnected();
+    const { hashes, add, remove } = parse(LabelsBody, request.body);
+    const targets = [...new Set(hashes)];
+    await owned(user, targets);
+    await updateLabels(ctx, targets, { add, remove });
     return { ok: true };
   });
 

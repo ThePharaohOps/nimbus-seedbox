@@ -15,3 +15,9 @@ export function torrentFilesUrl({ path, folder }: Pick<Torrent, 'path' | 'folder
   }
   return `/files?${params}`;
 }
+
+/** Page Fichiers ouverte sur le dossier d'un fichier, qui y est affiché seul ou lu aussitôt. */
+export function fileUrlInFolder(path: string, param: 'file' | 'play'): string {
+  const cut = path.lastIndexOf('/');
+  return `/files?${new URLSearchParams({ path: path.slice(0, Math.max(0, cut)), [param]: path.slice(cut + 1) })}`;
+}

@@ -18,9 +18,11 @@ import { TorrentsPage } from './pages/TorrentsPage.tsx';
 
 // Pages secondaires chargées à la demande.
 const FilesPage = lazy(() => import('./pages/FilesPage.tsx').then((m) => ({ default: m.FilesPage })));
+const CleanupPage = lazy(() => import('./pages/CleanupPage.tsx').then((m) => ({ default: m.CleanupPage })));
 const RssPage = lazy(() => import('./pages/RssPage.tsx').then((m) => ({ default: m.RssPage })));
 const SharesPage = lazy(() => import('./pages/SharesPage.tsx').then((m) => ({ default: m.SharesPage })));
 const PublicSharePage = lazy(() => import('./pages/PublicSharePage.tsx').then((m) => ({ default: m.PublicSharePage })));
+const InvitePage = lazy(() => import('./pages/InvitePage.tsx').then((m) => ({ default: m.InvitePage })));
 const SettingsLayout = lazy(() =>
   import('./pages/settings/SettingsLayout.tsx').then((m) => ({ default: m.SettingsLayout })),
 );
@@ -95,6 +97,14 @@ const router = createBrowserRouter([
     ),
   },
   {
+    path: '/invite/:token',
+    element: (
+      <Suspense fallback={<Splash />}>
+        <InvitePage />
+      </Suspense>
+    ),
+  },
+  {
     element: (
       <RequireAuth>
         <AppShell />
@@ -104,6 +114,7 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'torrents', element: <TorrentsPage /> },
       { path: 'files', element: lazyPage(<FilesPage />) },
+      { path: 'files/cleanup', element: lazyPage(<CleanupPage />) },
       { path: 'rss', element: lazyPage(<RssPage />) },
       { path: 'shares', element: lazyPage(<SharesPage />) },
       {

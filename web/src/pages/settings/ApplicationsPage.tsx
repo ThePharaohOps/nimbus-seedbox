@@ -16,6 +16,7 @@ import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useMe } from '../../lib/queries.ts';
 import type { ApiToken, TokenScope } from '../../lib/types.ts';
+import { MediaLibraryPanel } from './MediaLibraryPanel.tsx';
 
 const EXPIRY_CHOICES = ['30', '90', '365', 'never'] as const;
 type Expiry = (typeof EXPIRY_CHOICES)[number];
@@ -171,6 +172,7 @@ export function ApplicationsPage() {
     <div className="space-y-6">
       <TokensPanel tokens={data?.tokens} loading={isLoading} admin={admin} />
       {me && data && <CompatGuide username={me.user.username} {...data.compat} />}
+      {admin && <MediaLibraryPanel />}
       {admin && <MetricsGuide />}
     </div>
   );

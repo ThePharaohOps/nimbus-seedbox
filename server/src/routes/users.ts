@@ -3,26 +3,30 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { transaction } from '../db.ts';
-import { HttpError, badRequest, conflict, notFound, parse } from '../errors.ts';
+import { HttpError, badRequest, notFound, parse } from '../errors.ts';
 import { hashPassword, passwordPolicyError } from '../lib/password.ts';
 import { currentUser, requireAdmin } from '../plugins/auth.ts';
+import { createAccount } from '../services/accounts.ts';
 import { categoryFor, rootCategory } from '../services/ownership.ts';
+import { usedBytes } from '../services/torrent-add.ts';
 import { USERNAME_RE, toPublicUser, type UserRow } from '../services/users.ts';
 
 /** Débit maximal en octets/s (de 8 Kio/s à 10 Gio/s), null : illimité. */
-const speedLimit = z
+export const speedLimit = z
   .number()
   .int()
   .min(8 * 1024, 'Débit minimal : 8 Ko/s')
   .max(10 * 1024 ** 3, 'Débit maximal : 10 Go/s')
   .nullable();
 
+export const username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(USERNAME_RE, 'Nom d’utilisateur invalide : 3 à 32 caractères parmi a-z, 0-9, « . », « _ » et « - »');
+
 const CreateBody = z.object({
-  username: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .regex(USERNAME_RE, 'Nom d’utilisateur invalide : 3 à 32 caractères parmi a-z, 0-9, « . », « _ » et « - »'),
+  username,
   password: z.string().max(256),
   role: z.enum(['admin', 'user']).default('user'),
   quotaBytes: z.number().int().positive().nullable().default(null),
@@ -49,8 +53,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext): Promise
   app.addHook('preHandler', requireAdmin);
 
   function usageOf(user: UserRow) {
-    const torrents = sync.list(categoryFor(user.username));
-    return { torrents: torrents.length, bytes: torrents.reduce((sum, t) => sum + (t.size ?? 0), 0) };
+    return { torrents: sync.list(categoryFor(user.username)).length, bytes: usedBytes(ctx, user) };
   }
 
   const view = (user: UserRow) => ({
@@ -63,21 +66,7 @@ export async function userRoutes(app: FastifyInstance, ctx: AppContext): Promise
 
   app.post('/', async (request) => {
     const body = parse(CreateBody, request.body);
-    if (users.findByUsername(body.username)) throw conflict('Ce nom d’utilisateur est déjà pris');
-    const policy = passwordPolicyError(body.password, body.username);
-    if (policy) throw badRequest(policy, 'WEAK_PASSWORD');
-    const user = users.create({
-      username: body.username,
-      passwordHash: await hashPassword(body.password),
-      role: body.role,
-      quotaBytes: body.quotaBytes,
-      downloadLimit: body.downloadLimit,
-      uploadLimit: body.uploadLimit,
-      mustChangePassword: true,
-    });
-    await files.ensureUserDir(user.username);
-    if (sync.connected)
-      await qbt.ensureCategory(categoryFor(user.username), files.toQbtPath(files.userDir(user.username)));
+    const user = await createAccount(ctx, { ...body, mustChangePassword: true });
     const actor = currentUser(request);
     audit.record({
       action: 'user.created',

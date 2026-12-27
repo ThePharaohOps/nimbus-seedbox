@@ -11,6 +11,7 @@ import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useStats } from '../../lib/queries.ts';
 import type { TorrentSettings } from '../../lib/types.ts';
+import { ExtractionPanel } from './ExtractionPanel.tsx';
 
 type Draft = Partial<TorrentSettings>;
 
@@ -347,6 +348,8 @@ export function ServerPage() {
           ))}
         </dl>
       </Panel>
+
+      <ExtractionPanel />
 
       <Section icon={<Gauge />} title={t.speedLimits} description={t.speedLimitsText}>
         <div className="grid gap-4 sm:grid-cols-2">

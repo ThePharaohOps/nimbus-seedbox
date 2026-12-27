@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PageHeader, useShell } from '../components/layout/AppShell.tsx';
+import { ContinueWatching } from '../components/files/ContinueWatching.tsx';
 import { PrivacyCard } from '../components/PrivacyStatus.tsx';
 import { SpeedChart } from '../components/SpeedChart.tsx';
 import { StatusBadge, meterTone } from '../components/torrents/status.tsx';
@@ -514,6 +515,8 @@ export function DashboardPage() {
           </>
         )}
       </div>
+
+      <ContinueWatching />
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <section className="card p-5 sm:p-6 lg:col-span-2">

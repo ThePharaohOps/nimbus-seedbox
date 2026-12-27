@@ -22,6 +22,9 @@ import { passkeyRoutes } from './routes/passkeys.ts';
 import { pushRoutes } from './routes/push.ts';
 import { COMPAT_PREFIX, qbittorrentCompatRoutes } from './routes/qbittorrent-compat.ts';
 import { fileRoutes } from './routes/files.ts';
+import { invitationRoutes, publicInvitationRoutes } from './routes/invitations.ts';
+import { mediaLibraryRoutes } from './routes/media-library.ts';
+import { mediaRoutes } from './routes/media.ts';
 import { shareRoutes } from './routes/shares.ts';
 import { statsRoutes } from './routes/stats.ts';
 import { rssRoutes } from './routes/rss.ts';
@@ -32,8 +35,8 @@ import { userRoutes } from './routes/users.ts';
 import { QbtError } from './services/qbittorrent.ts';
 import { RcloneError } from './services/rclone.ts';
 
-/** Masque les jetons de partage dans les journaux. */
-const maskUrl = (url: string) => url.replace(/(\/s(?:hares)?\/)[A-Za-z0-9_-]{20,}/g, '$1***');
+/** Masque les jetons de partage et d'invitation dans les journaux. */
+const maskUrl = (url: string) => url.replace(/(\/(?:s|shares|invite|invitations)\/)[A-Za-z0-9_-]{20,}/g, '$1***');
 
 function loggerOptions(ctx: AppContext): FastifyServerOptions['logger'] {
   const base = {
@@ -135,12 +138,16 @@ export async function buildApp(ctx: AppContext): Promise<FastifyInstance> {
       await api.register(async (scope) => torrentRoutes(scope, ctx), { prefix: '/torrents' });
       await api.register(async (scope) => torrentCreatorRoutes(scope, ctx), { prefix: '/torrent-creator' });
       await api.register(async (scope) => fileRoutes(scope, ctx), { prefix: '/files' });
+      await api.register(async (scope) => mediaRoutes(scope, ctx), { prefix: '/media' });
       await api.register(async (scope) => rssRoutes(scope, ctx), { prefix: '/rss' });
       await api.register(async (scope) => seedingRoutes(scope, ctx), { prefix: '/seeding' });
       await api.register(async (scope) => cloudRoutes(scope, ctx), { prefix: '/cloud' });
       await api.register(async (scope) => pushRoutes(scope, ctx), { prefix: '/push' });
       await api.register(async (scope) => statsRoutes(scope, ctx));
       await api.register(async (scope) => shareRoutes(scope, ctx));
+      await api.register(async (scope) => publicInvitationRoutes(scope, ctx), { prefix: '/public/invitations' });
+      await api.register(async (scope) => invitationRoutes(scope, ctx), { prefix: '/admin/invitations' });
+      await api.register(async (scope) => mediaLibraryRoutes(scope, ctx), { prefix: '/admin/media-library' });
       await api.register(async (scope) => adminRoutes(scope, ctx), { prefix: '/admin' });
       await api.register(async (scope) => updateRoutes(scope, ctx), { prefix: '/admin/updates' });
       await api.register(async (scope) => backupRoutes(scope, ctx), { prefix: '/admin/backups' });

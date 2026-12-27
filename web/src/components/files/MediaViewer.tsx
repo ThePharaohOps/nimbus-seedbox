@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download, Music, TriangleAlert, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { fileUrl } from '../../lib/api.ts';
 import { formatBytes } from '../../lib/format.ts';
@@ -7,6 +7,7 @@ import { commonMessages } from '../../lib/messages.ts';
 import type { FileEntry } from '../../lib/types.ts';
 import { IconButton, buttonClasses } from '../ui/button.tsx';
 import { Spinner } from '../ui/feedback.tsx';
+import { MediaPlayer } from './MediaPlayer.tsx';
 
 const messages = defineMessages({
   fr: {
@@ -105,15 +106,16 @@ export function MediaViewer({
   const m = useMessages(messages);
   const c = useMessages(commonMessages);
   const ref = useRef<HTMLDialogElement>(null);
-  const [failed, setFailed] = useState(false);
+  /** Raison de l'échec de la lecture (null : tout va bien). */
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (entry && !dialog.open) dialog.showModal();
     if (!entry && dialog.open) dialog.close();
-    setFailed(false);
-  }, [entry]);
+    setFailed(null);
+  }, [entry?.path]);
 
   const images = siblings.filter((f) => f.kind === 'image');
   const imageIndex = entry?.kind === 'image' ? images.findIndex((f) => f.path === entry.path) : -1;
@@ -156,23 +158,14 @@ export function MediaViewer({
           </div>
 
           <div className="bg-black/90">
-            {failed ? (
+            {failed !== null ? (
               <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
                 <TriangleAlert className="size-8 text-warning" />
                 <p className="text-sm font-medium text-white">{m.unsupported}</p>
-                <p className="max-w-md text-[13px] text-white/60">{m.unsupportedHint}</p>
+                <p className="max-w-md text-[13px] text-white/60">{failed}</p>
               </div>
-            ) : entry.kind === 'video' ? (
-              <video
-                key={entry.path}
-                src={fileUrl.stream(entry.path)}
-                className="max-h-[75dvh] w-full"
-                controls
-                autoPlay
-                playsInline
-                preload="metadata"
-                onError={() => setFailed(true)}
-              >
+            ) : entry.kind === 'video' || entry.kind === 'audio' ? (
+              <MediaPlayer key={entry.path} entry={entry} onFailed={(reason) => setFailed(reason ?? m.unsupportedHint)}>
                 {subtitleTracks(entry, siblings).map((t) => (
                   <track
                     key={t.key}
@@ -183,21 +176,7 @@ export function MediaViewer({
                     default={t.isDefault}
                   />
                 ))}
-              </video>
-            ) : entry.kind === 'audio' ? (
-              <div className="flex flex-col items-center gap-6 bg-gradient-to-br from-indigo-500/30 via-violet-500/20 to-cyan-400/20 px-6 py-10">
-                <div className="flex size-24 items-center justify-center rounded-3xl bg-white/10 ring-1 ring-white/20 backdrop-blur">
-                  <Music className="size-10 text-white" />
-                </div>
-                <audio
-                  key={entry.path}
-                  className="w-full"
-                  controls
-                  autoPlay
-                  src={fileUrl.stream(entry.path)}
-                  onError={() => setFailed(true)}
-                />
-              </div>
+              </MediaPlayer>
             ) : entry.kind === 'image' ? (
               <div className="relative flex items-center justify-center">
                 <img
@@ -205,7 +184,7 @@ export function MediaViewer({
                   src={fileUrl.stream(entry.path)}
                   alt={entry.name}
                   className="max-h-[78dvh] w-auto object-contain"
-                  onError={() => setFailed(true)}
+                  onError={() => setFailed(m.unsupportedHint)}
                 />
                 {images.length > 1 && (
                   <>

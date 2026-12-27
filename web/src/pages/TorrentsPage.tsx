@@ -1,7 +1,8 @@
-import { ArrowDownUp, Pause, Play, Plus, RadioTower, RefreshCw, Search, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, Pause, Play, Plus, RadioTower, RefreshCw, Search, Tag, Trash2, X } from 'lucide-react';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader, useShell } from '../components/layout/AppShell.tsx';
+import { LabelsDialog, allLabels } from '../components/torrents/LabelsDialog.tsx';
 import { ReplaceTrackersDialog } from '../components/torrents/ReplaceTrackersDialog.tsx';
 import { TorrentDrawer } from '../components/torrents/TorrentDrawer.tsx';
 import { TorrentRow } from '../components/torrents/TorrentRow.tsx';
@@ -72,6 +73,9 @@ const messages = defineMessages({
     search: 'Rechercher',
     filterByUser: 'Filtrer par utilisateur',
     allUsers: 'Tous les utilisateurs',
+    filterByLabel: 'Filtrer par étiquette',
+    everyLabel: 'Toutes les étiquettes',
+    labels: 'Étiquettes…',
     sortBy: 'Trier par',
     sortOption: (label: string) => `Trier : ${label}`,
     selectAll: 'Tout sélectionner',
@@ -116,6 +120,9 @@ const messages = defineMessages({
     search: 'Search',
     filterByUser: 'Filter by user',
     allUsers: 'All users',
+    filterByLabel: 'Filter by label',
+    everyLabel: 'All labels',
+    labels: 'Labels…',
     sortBy: 'Sort by',
     sortOption: (label: string) => `Sort: ${label}`,
     selectAll: 'Select all',
@@ -136,6 +143,9 @@ const messages = defineMessages({
 
 const PAGE = 100;
 
+/** Largeur qu'il faut à la recherche et au tri, avec zéro, une ou deux listes de filtres. */
+const FILTER_BASIS = ['sm:basis-[34rem]', 'sm:basis-[46rem]', 'sm:basis-[58rem]'];
+
 export function TorrentsPage() {
   const { data: me } = useMe();
   const t = useMessages(messages);
@@ -151,6 +161,7 @@ export function TorrentsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [limit, setLimit] = useState(PAGE);
   const [replaceOpen, setReplaceOpen] = useState(false);
+  const [labelTargets, setLabelTargets] = useState<Torrent[] | null>(null);
 
   const filter = (FILTERS.find((f) => f.value === params.get('filter'))?.value ?? 'all') as Filter;
   const openHash = params.get('open');
@@ -175,7 +186,15 @@ export function TorrentsPage() {
     [torrents],
   );
 
-  const scoped = useMemo(() => (owner ? torrents.filter((t) => t.owner === owner) : torrents), [torrents, owner]);
+  const labels = useMemo(() => allLabels(torrents), [torrents]);
+  // Une étiquette que plus aucun torrent ne porte ne filtre plus rien.
+  const labelParam = params.get('label');
+  const label = labelParam && labels.includes(labelParam) ? labelParam : '';
+
+  const scoped = useMemo(
+    () => torrents.filter((t) => (!owner || t.owner === owner) && (!label || t.labels.includes(label))),
+    [torrents, owner, label],
+  );
 
   const counts = useMemo(
     () => Object.fromEntries(FILTERS.map((f) => [f.value, scoped.filter(f.match).length])) as Record<Filter, number>,
@@ -219,6 +238,8 @@ export function TorrentsPage() {
       ),
     [setParams],
   );
+
+  const onEditLabels = useCallback((torrent: Torrent) => setLabelTargets([torrent]), []);
 
   const totals = useMemo(
     () =>
@@ -273,7 +294,7 @@ export function TorrentsPage() {
         <div
           className={cn(
             'flex min-w-0 flex-1 basis-full flex-col gap-3 sm:flex-row sm:justify-end',
-            isAdmin && owners.length > 0 ? 'sm:basis-[46rem]' : 'sm:basis-[34rem]',
+            FILTER_BASIS[Number(isAdmin && owners.length > 0) + Number(labels.length > 0)],
           )}
         >
           <div className="sm:w-72">
@@ -300,6 +321,25 @@ export function TorrentsPage() {
                 {owners.map((o) => (
                   <option key={o} value={o}>
                     {o}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          {labels.length > 0 && (
+            <div className="sm:w-48">
+              <Select
+                value={label}
+                onChange={(e) => {
+                  setParam('label', e.target.value || null);
+                  setSelected(new Set());
+                }}
+                aria-label={t.filterByLabel}
+              >
+                <option value="">{t.everyLabel}</option>
+                {labels.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
                   </option>
                 ))}
               </Select>
@@ -355,6 +395,14 @@ export function TorrentsPage() {
                 onClick={() => actions.recheck(selectedTorrents)}
               >
                 {t.recheck}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Tag className="size-4" />}
+                onClick={() => setLabelTargets(selectedTorrents)}
+              >
+                {t.labels}
               </Button>
               <Button
                 size="sm"
@@ -415,6 +463,7 @@ export function TorrentsPage() {
               selected={selected.has(torrent.hash)}
               onSelect={onSelect}
               onOpen={onOpen}
+              onEditLabels={onEditLabels}
               actions={actions}
               showOwner={isAdmin}
             />
@@ -444,6 +493,7 @@ export function TorrentsPage() {
           )
         }
       />
+      <LabelsDialog targets={labelTargets} known={labels} onClose={() => setLabelTargets(null)} />
       <ReplaceTrackersDialog
         open={replaceOpen}
         onClose={() => setReplaceOpen(false)}

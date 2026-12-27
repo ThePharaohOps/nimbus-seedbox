@@ -5,6 +5,7 @@ import { HttpError, parse } from '../errors.ts';
 import { requestLang, translate } from '../lib/i18n.ts';
 import { currentUser, requireAdmin, requireUser } from '../plugins/auth.ts';
 import { GLOBAL_SCOPE } from '../services/torrent-sync.ts';
+import { usedBytes } from '../services/torrent-add.ts';
 import { statusOf } from '../services/torrent-view.ts';
 import { categoryFor, ownsCategory } from '../services/ownership.ts';
 
@@ -121,7 +122,8 @@ export async function statsRoutes(app: FastifyInstance, ctx: AppContext): Promis
       uploaded += t.uploaded ?? 0;
     }
     const server = sync.server;
-    const usedBytes = own.reduce((sum, t) => sum + (t.size ?? 0), 0);
+    // Un administrateur voit l'espace occupé par tout le serveur.
+    const bytes = admin ? own.reduce((sum, t) => sum + (t.size ?? 0), 0) : usedBytes(ctx, user);
     const protection = await privacy.status();
 
     return {
@@ -129,7 +131,7 @@ export async function statsRoutes(app: FastifyInstance, ctx: AppContext): Promis
       speeds: admin ? { dl: server.dl_info_speed ?? dl, ul: server.up_info_speed ?? ul } : { dl, ul },
       history: sync.history(admin ? GLOBAL_SCOPE : category, since),
       counts,
-      usage: { bytes: usedBytes, quotaBytes: user.quotaBytes, torrents: own.length },
+      usage: { bytes, quotaBytes: user.quotaBytes, torrents: own.length },
       totals: admin
         ? {
             downloaded: server.alltime_dl ?? downloaded,

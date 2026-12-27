@@ -67,6 +67,15 @@ export function formatDuration(seconds: number | null): string {
   return `${minutes}${NBSP}min`;
 }
 
+/** Position dans une vidéo : « 12:05 », « 1:02:45 ». */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(total % 60)}`;
+}
+
 // Formateurs Intl, créés une fois par locale.
 const cache = new Map<string, Intl.DateTimeFormat | Intl.RelativeTimeFormat>();
 function cached<T extends Intl.DateTimeFormat | Intl.RelativeTimeFormat>(

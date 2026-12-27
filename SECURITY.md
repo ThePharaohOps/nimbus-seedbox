@@ -161,6 +161,33 @@ administrator (by design, they have access to everything).
   checked again at every download: owner still active, path still inside their space.
 - Tokens are masked in the logs. Dedicated limiter: 60 requests per minute and per IP.
 
+### Invitations
+
+- Administrators only. Single-use 256-bit links, valid for 30 days at most and revocable;
+  stored hashed, with an encrypted copy, and masked in the logs, like share links.
+- The account created is always a regular user, with the limits set by the administrator. The
+  link stops working if its author is disabled or no longer an administrator.
+
+### Video conversion and archives
+
+- FFmpeg and 7-Zip process files that come from torrents, so untrusted ones. They run inside
+  the panel's container (unprivileged, read-only system, no capabilities), without a shell and
+  without the panel's environment variables (`APP_SECRET`, passwords).
+- Residual risk: they run as the same user as the panel. A flaw in one of them, exploited by a
+  booby-trapped file, would give access to what the panel can read, but not to the host. Keep the
+  image up to date; `MEDIA_CONVERSION=false` turns conversion off.
+- FFmpeg only opens local files, and only real audio and video containers: a playlist disguised
+  as a video cannot make it read other files or contact an address. Conversions are limited in
+  number and stop when playback stops.
+- Archives are extracted into a hidden folder, stripped of symbolic links and special files,
+  then put in place without overwriting anything. Free space and the user's quota are checked
+  beforehand. 7-Zip is the official binary, pinned by checksum.
+
+### Media server
+
+- Address and key set by administrators; the key is encrypted at rest, never sent back to the
+  interface, never sent to another address than its own, and redirects are refused.
+
 ### Apps and access tokens
 
 - Apps (Sonarr, Radarr…, Prometheus metrics) never use the account password, which is
@@ -235,7 +262,8 @@ administrator (by design, they have access to everything).
 ### Traceability
 
 - Audit log: sign-ins (successful and failed, method used), password and 2FA changes,
-  account management, torrents and files added and deleted, share links, RSS feeds and
+  account management, torrents and files added and deleted, files renamed, moved or
+  extracted, invitations, share links, RSS feeds and
   rules, settings (notifications, seeding rules, backups, cloud), access tokens created or
   revoked, backups created, downloaded, deleted or restored, updates requested, installed or
   failed. Each entry records the author, the target and the IP. Configurable retention, 90 days by default.

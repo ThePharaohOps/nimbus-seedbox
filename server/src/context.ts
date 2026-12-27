@@ -7,9 +7,14 @@ import { AuditService } from './services/audit.ts';
 import { BackupService } from './services/backups.ts';
 import { ChallengeStore } from './services/challenges.ts';
 import { CloudService } from './services/cloud.ts';
+import { ExtractorService } from './services/extractor.ts';
 import { FileService } from './services/files.ts';
+import { InvitationService } from './services/invitations.ts';
+import { MediaLibraryService } from './services/media-library.ts';
+import { MediaService } from './services/media.ts';
 import { NotificationService } from './services/notifications.ts';
 import { PasskeyService, WebAuthnChallenges } from './services/passkeys.ts';
+import { PlaybackService } from './services/playback.ts';
 import { PrivacyService } from './services/privacy.ts';
 import { PushService } from './services/push.ts';
 import { RssAutoDownloader } from './services/rss-downloader.ts';
@@ -20,6 +25,7 @@ import { SeedingRuleService } from './services/seeding-rules.ts';
 import { SessionService } from './services/sessions.ts';
 import { SpeedLimiter } from './services/speed-limiter.ts';
 import { ShareService } from './services/shares.ts';
+import { usedBytes } from './services/torrent-add.ts';
 import { TorrentCreator } from './services/torrent-creator.ts';
 import { TorrentSync } from './services/torrent-sync.ts';
 import { UpdateService } from './services/updates.ts';
@@ -40,6 +46,11 @@ export interface AppContext {
   sync: TorrentSync;
   creator: TorrentCreator;
   cloud: CloudService;
+  extractor: ExtractorService;
+  media: MediaService;
+  mediaLibrary: MediaLibraryService;
+  playback: PlaybackService;
+  invitations: InvitationService;
   privacy: PrivacyService;
   notifications: NotificationService;
   push: PushService;
@@ -60,6 +71,17 @@ export function createContext(config: Config, db: Database): AppContext {
   const users = new UserService(db);
   const files = new FileService(config.downloadsDir, config.qbtDownloadsDir);
   const push = new PushService(db, box, { publicOrigin: config.publicOrigin });
+  const sync = new TorrentSync(qbt, { intervalMs: config.pollIntervalMs });
+  const extractor: ExtractorService = new ExtractorService({
+    db,
+    files,
+    users,
+    sevenZip: config.sevenZip,
+    quotaLeft: (userId) => {
+      const user = users.findById(userId);
+      return user && user.quota_bytes !== null ? user.quota_bytes - usedBytes({ sync, extractor }, user) : null;
+    },
+  });
   return {
     config,
     db,
@@ -72,7 +94,7 @@ export function createContext(config: Config, db: Database): AppContext {
     files,
     shares: new ShareService(db, box),
     qbt,
-    sync: new TorrentSync(qbt, { intervalMs: config.pollIntervalMs }),
+    sync,
     creator: new TorrentCreator(),
     cloud: new CloudService({
       db,
@@ -81,6 +103,11 @@ export function createContext(config: Config, db: Database): AppContext {
       rclone: config.rclone ? new RcloneClient(config.rclone) : null,
       rcloneRoot: config.rclone?.downloadsDir ?? '/downloads',
     }),
+    extractor,
+    media: new MediaService(config.media),
+    mediaLibrary: new MediaLibraryService(db, box),
+    playback: new PlaybackService(db),
+    invitations: new InvitationService(db, box),
     privacy: new PrivacyService(config.privacy),
     notifications: new NotificationService(db, box, config.appName, push),
     push,

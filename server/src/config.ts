@@ -46,6 +46,12 @@ const EnvSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/, 'UPDATE_REPO doit être de la forme propriétaire/dépôt')
     .default('ThePharaohOps/nimbus-seedbox'),
+  // Conversion des vidéos que le navigateur ne sait pas lire (demande du processeur).
+  MEDIA_CONVERSION: flag(true),
+  MEDIA_CONVERSION_MAX: z.coerce.number().int().min(1).max(16).default(2),
+  FFMPEG_PATH: z.string().default('ffmpeg'),
+  FFPROBE_PATH: z.string().default('ffprobe'),
+  SEVENZIP_PATH: z.string().default('7zz'),
   // Envoi vers le cloud (docker-compose.rclone.yml) : API de contrôle de rclone.
   RCLONE_URL: z.url({ protocol: /^https?$/ }).optional(),
   RCLONE_USER: z.string().min(1).default('nimbus'),
@@ -82,6 +88,8 @@ export interface Config {
   pollIntervalMs: number;
   privacy: { mode: 'none' | 'warp' | 'vpn'; warpStatusFile: string | null };
   updateRepo: string;
+  media: { conversion: boolean; maxConversions: number; ffmpeg: string; ffprobe: string };
+  sevenZip: string;
   /** rclone (envoi vers le cloud), null quand l'option n'est pas activée. */
   rclone: { url: string; username: string; password: string; downloadsDir: string } | null;
 }
@@ -148,6 +156,13 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     pollIntervalMs: e.POLL_INTERVAL_MS,
     privacy: { mode: e.PRIVACY_MODE, warpStatusFile: e.WARP_STATUS_FILE ?? null },
     updateRepo: e.UPDATE_REPO,
+    media: {
+      conversion: e.MEDIA_CONVERSION,
+      maxConversions: e.MEDIA_CONVERSION_MAX,
+      ffmpeg: e.FFMPEG_PATH,
+      ffprobe: e.FFPROBE_PATH,
+    },
+    sevenZip: e.SEVENZIP_PATH,
     rclone:
       e.RCLONE_URL && e.RCLONE_PASS
         ? {

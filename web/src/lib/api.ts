@@ -1,4 +1,5 @@
 import type {
+  AccountLimits,
   AdminUser,
   ApiToken,
   ApiTokensState,
@@ -9,14 +10,21 @@ import type {
   CloudSettings,
   CloudStatus,
   CloudUpload,
+  Extraction,
   FileEntry,
+  Invitation,
+  LibraryInput,
+  LibraryStatus,
   LoginResult,
   Me,
+  MediaInfo,
   Meta,
   NotificationEvent,
   NotificationInput,
   NotificationSettings,
   Passkey,
+  PlaybackProgress,
+  PublicInvitation,
   PushDevice,
   PushInfo,
   RssRuleInput,
@@ -27,6 +35,7 @@ import type {
   Session,
   Share,
   Stats,
+  StorageReport,
   Torrent,
   TorrentCreation,
   TorrentDetails,
@@ -34,6 +43,7 @@ import type {
   TokenScope,
   TorrentSettings,
   Tracker,
+  UnfinishedPlayback,
   UpdateState,
   User,
 } from './types.ts';
@@ -91,6 +101,7 @@ async function send(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   body?: unknown,
+  keepalive = false,
 ): Promise<Response> {
   // La langue choisie dans l'interface : le serveur traduit ses messages d'erreur.
   const headers: Record<string, string> = { Accept: 'application/json', 'X-Nimbus-Lang': getLang() };
@@ -106,7 +117,7 @@ async function send(
 
   let response: Response;
   try {
-    response = await fetch(url, { method, headers, body: payload, credentials: 'same-origin' });
+    response = await fetch(url, { method, headers, body: payload, credentials: 'same-origin', keepalive });
   } catch {
     throw new ApiError(messagesFor(messages).network, 0, 'NETWORK_ERROR');
   }
@@ -127,8 +138,9 @@ async function request<T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   body?: unknown,
+  keepalive = false,
 ): Promise<T> {
-  const response = await send(method, url, body);
+  const response = await send(method, url, body, keepalive);
   return (await response.json().catch(() => null)) as T;
 }
 
@@ -196,6 +208,17 @@ export const api = {
   applyTrackerReplace: (body: { hashes: string[] | null; find: string; replace: string }) =>
     request<TrackerReplaceResult>('POST', '/api/torrents/trackers/replace', { ...body, apply: true }),
 
+  updateLabels: (body: { hashes: string[]; add: string[]; remove: string[] }) =>
+    request<{ ok: true }>('POST', '/api/torrents/labels', body),
+
+  // Lecture
+  mediaInfo: (path: string) => request<{ info: MediaInfo }>('GET', `/api/media/info?path=${enc(path)}`),
+  unfinished: () => request<{ entries: UnfinishedPlayback[] }>('GET', '/api/media/progress'),
+  /** `keepalive` : la requête aboutit même si la page se ferme. */
+  saveProgress: (path: string, position: number, duration: number) =>
+    request<{ progress: PlaybackProgress }>('PUT', '/api/media/progress', { path, position, duration }, true),
+  setWatched: (path: string, watched: boolean) => request<{ ok: true }>('PUT', '/api/media/watched', { path, watched }),
+
   // Fichiers & partages
   files: (path: string, hidden = false) =>
     request<{ path: string; entries: FileEntry[] }>(
@@ -203,13 +226,36 @@ export const api = {
       `/api/files/list?path=${enc(path)}&hidden=${hidden ? 1 : 0}`,
     ),
   deleteFiles: (paths: string[]) => request<{ ok: true }>('POST', '/api/files/delete', { paths }),
+  createFolder: (path: string, name: string) => request<{ path: string }>('POST', '/api/files/folder', { path, name }),
+  renameFile: (path: string, name: string) => request<{ path: string }>('POST', '/api/files/rename', { path, name }),
+  moveFiles: (paths: string[], folder: string) => request<{ ok: true }>('POST', '/api/files/move', { paths, folder }),
+  storage: () => request<{ report: StorageReport }>('GET', '/api/files/storage'),
+  extractions: () => request<{ extractions: Extraction[] }>('GET', '/api/files/extractions'),
+  extract: (path: string) => request<{ extraction: Extraction }>('POST', '/api/files/extract', { path }),
+  extractionSettings: () =>
+    request<{ settings: { auto: boolean }; available: boolean }>('GET', '/api/files/extraction-settings'),
+  saveExtractionSettings: (settings: { auto: boolean }) =>
+    request<{ settings: { auto: boolean } }>('PUT', '/api/files/extraction-settings', settings),
   shares: () => request<{ shares: Share[] }>('GET', '/api/shares'),
   createShare: (body: { path: string; expiresIn: number | null; maxDownloads: number | null }) =>
     request<{ share: Share }>('POST', '/api/shares', body),
   revokeShare: (id: string) => request<{ ok: true }>('DELETE', `/api/shares/${enc(id)}`),
   publicShare: (token: string) => request<PublicShare>('GET', `/api/public/shares/${enc(token)}`),
 
+  // Invitations
+  publicInvitation: (token: string) => request<PublicInvitation>('GET', `/api/public/invitations/${enc(token)}`),
+  acceptInvitation: (token: string, username: string, password: string) =>
+    request<{ user: User }>('POST', `/api/public/invitations/${enc(token)}`, { username, password }),
+  invitations: () => request<{ invitations: Invitation[] }>('GET', '/api/admin/invitations'),
+  createInvitation: (body: AccountLimits & { note: string; expiresInDays: number }) =>
+    request<{ invitation: Invitation }>('POST', '/api/admin/invitations', body),
+  revokeInvitation: (id: string) => request<{ ok: true }>('DELETE', `/api/admin/invitations/${enc(id)}`),
+
   // Administration
+  mediaLibrary: () => request<{ library: LibraryStatus }>('GET', '/api/admin/media-library'),
+  saveMediaLibrary: (body: LibraryInput) =>
+    request<{ library: LibraryStatus }>('PUT', '/api/admin/media-library', body),
+  testMediaLibrary: (body: LibraryInput) => request<{ server: string }>('POST', '/api/admin/media-library/test', body),
   users: () => request<{ users: AdminUser[] }>('GET', '/api/users'),
   createUser: (body: {
     username: string;
@@ -318,6 +364,14 @@ export const api = {
 export const fileUrl = {
   download: (path: string) => `/api/files/download?path=${enc(path)}`,
   stream: (path: string) => `/api/files/stream?path=${enc(path)}`,
+  converted: (
+    path: string,
+    { start, audio, copyVideo }: { start: number; audio: number | null; copyVideo: boolean },
+  ) => {
+    const query = new URLSearchParams({ path, start: start.toFixed(3), copy: copyVideo ? '1' : '0' });
+    if (audio !== null) query.set('audio', String(audio));
+    return `/api/media/stream?${query}`;
+  },
   subtitle: (path: string) => `/api/files/subtitle?path=${enc(path)}`,
   share: (token: string) => `/api/public/shares/${enc(token)}/download`,
   createdTorrent: (id: string) => `/api/torrent-creator/${enc(id)}/file`,

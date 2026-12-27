@@ -35,7 +35,10 @@ async function main(): Promise<void> {
   ctx.sync.onTorrentCompleted((torrent) => {
     ctx.notifications.torrentCompleted(torrent.name, ownerOf(torrent.category));
     ctx.cloud.onTorrentCompleted(torrent, log);
+    ctx.extractor.onTorrentCompleted(torrent, log);
+    ctx.mediaLibrary.schedule(log);
   });
+  ctx.extractor.onDone(() => ctx.mediaLibrary.schedule(log));
   ctx.notifications.startMonitoring(log, {
     // Pas de WARP, ou pas encore d'état : rien à surveiller. Fichier d'état périmé : inconnu.
     tunnel: async () => {
@@ -50,6 +53,7 @@ async function main(): Promise<void> {
   ctx.speedLimiter.start(ctx, log);
   ctx.backups.start(log);
   ctx.cloud.start(log);
+  ctx.extractor.start(log);
   ctx.updates.start(log, {
     available: (release) => {
       log.info({ version: release.version }, 'Nouvelle version disponible');
@@ -84,6 +88,8 @@ async function main(): Promise<void> {
     ctx.speedLimiter.stop();
     ctx.backups.stop();
     ctx.cloud.stop();
+    ctx.extractor.stop();
+    ctx.mediaLibrary.stop();
     ctx.updates.stop();
     clearInterval(maintenance);
     try {

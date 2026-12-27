@@ -36,5 +36,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Panneau
         run: docker build -t nimbus-seedbox:ci .
+      - name: Outils du panneau (FFmpeg, 7-Zip avec RAR)
+        run: |
+          docker run --rm --entrypoint sh nimbus-seedbox:ci -euc '
+            ffprobe -version | head -n 1
+            ffmpeg -hide_banner -encoders 2>/dev/null | grep libx264
+            7zz i | grep Rar5
+          '
       - name: Client WARP
         run: docker build -t nimbus-warp:ci deploy/warp

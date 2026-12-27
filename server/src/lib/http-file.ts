@@ -32,6 +32,10 @@ const INLINE_TYPES: Record<string, string> = {
   avif: 'image/avif',
 };
 
+/** Vidéos et sons que les navigateurs ne lisent pas : lisibles seulement après conversion. */
+const CONVERTED_VIDEO_EXT = new Set(['avi', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', 'm2ts', 'mts', 'vob', 'divx', '3gp']);
+const CONVERTED_AUDIO_EXT = new Set(['ac3', 'eac3', 'dts', 'wma', 'ape', 'mka', 'aiff']);
+
 /** Fichiers texte affichables, toujours servis en text/plain (jamais interprétés). */
 const TEXT_EXT = new Set([
   'txt',
@@ -78,8 +82,8 @@ export function fileKind(name: string): FileKind {
   const ext = extOf(name);
   if (SUBTITLE_EXT.has(ext)) return 'subtitle';
   const inline = INLINE_TYPES[ext];
-  if (inline?.startsWith('video/')) return 'video';
-  if (inline?.startsWith('audio/')) return 'audio';
+  if (inline?.startsWith('video/') || CONVERTED_VIDEO_EXT.has(ext)) return 'video';
+  if (inline?.startsWith('audio/') || CONVERTED_AUDIO_EXT.has(ext)) return 'audio';
   if (inline?.startsWith('image/')) return 'image';
   if (ext === 'pdf') return 'pdf';
   if (TEXT_EXT.has(ext)) return 'text';

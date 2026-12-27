@@ -108,6 +108,23 @@ export class FileService {
     return path.relative(base, resolved).split(path.sep).join('/');
   }
 
+  /** Chemin relatif au dossier des téléchargements : le même pour tous, quel que soit l'espace affiché. */
+  toRootPath(absolute: string): string {
+    return path.relative(this.root, absolute).split(path.sep).join('/');
+  }
+
+  /** Racine, dossier `users` ou espace d'un utilisateur : ni renommés ni déplacés. */
+  isStructural(absolute: string): boolean {
+    const users = path.join(this.root, 'users');
+    return absolute === this.root || absolute === users || path.dirname(absolute) === users;
+  }
+
+  /** Compte à qui appartient un chemin (`<téléchargements>/users/<nom>/…`), ou null. */
+  ownerOf(absolute: string): string | null {
+    const [users, name] = this.toRootPath(absolute).split('/');
+    return users === 'users' && name ? name : null;
+  }
+
   async list(base: string, relative: string, showHidden = false): Promise<{ path: string; entries: FileEntry[] }> {
     await fs.promises.mkdir(base, { recursive: true });
     const dir = await this.resolve(base, relative);
@@ -184,7 +201,7 @@ export class FileService {
   async remove(base: string, relative: string): Promise<string> {
     const target = await this.resolve(base, relative);
     const realBase = await fs.promises.realpath(base);
-    const protectedPaths = new Set([realBase, path.join(this.root, 'users')]);
+    const protectedPaths = new Set([realBase, this.root, path.join(this.root, 'users')]);
     if (protectedPaths.has(target)) throw forbidden('Ce dossier ne peut pas être supprimé');
     await fs.promises.rm(target, { recursive: true, force: false });
     return target;

@@ -43,8 +43,11 @@ const messages = defineMessages<Record<FileKindName, string>>({
   },
 });
 
+/** Nom de chaque type de fichier, dans la langue courante. */
+export const useKindLabels = () => useMessages(messages);
+
 export function FileIcon({ kind, className }: { kind: FileKindName; className?: string }) {
-  const labels = useMessages(messages);
+  const labels = useKindLabels();
   const meta = KINDS[kind] ?? KINDS.other;
   const Icon = meta.icon;
   return (

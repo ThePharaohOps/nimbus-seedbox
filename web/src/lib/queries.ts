@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError, api } from './api.ts';
-import type { SpeedSample } from './types.ts';
+import type { SpeedSample, User } from './types.ts';
 
 export const queryKeys = {
   meta: ['meta'] as const,
@@ -9,6 +9,13 @@ export const queryKeys = {
   torrents: ['torrents'] as const,
   torrent: (hash: string) => ['torrent', hash] as const,
   files: (path: string, hidden: boolean) => ['files', path, hidden] as const,
+  storage: ['files', 'storage'] as const,
+  extractions: ['extractions'] as const,
+  extractionSettings: ['settings', 'extraction'] as const,
+  mediaInfo: (path: string) => ['media', 'info', path] as const,
+  unfinished: ['media', 'unfinished'] as const,
+  mediaLibrary: ['settings', 'mediaLibrary'] as const,
+  invitations: ['invitations'] as const,
   shares: ['shares'] as const,
   users: ['users'] as const,
   sessions: ['sessions'] as const,
@@ -56,6 +63,14 @@ let history: SpeedSample[] = [];
 
 export function resetStatsHistory(): void {
   history = [];
+}
+
+/** Nouvelle connexion : rien ne reste du compte précédent. */
+export function openSession(queryClient: QueryClient, user: User): void {
+  resetStatsHistory();
+  queryClient.clear();
+  queryClient.setQueryData(queryKeys.me, { user, recoveryCodesRemaining: null });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.me });
 }
 
 function mergeHistory(previous: SpeedSample[], incoming: SpeedSample[]): SpeedSample[] {

@@ -77,6 +77,9 @@ export async function onQbittorrentConnected(ctx: AppContext, log: FastifyBaseLo
   log.info({ users: ctx.users.count() }, 'qBittorrent configuré');
 }
 
+/** Une vidéo laissée de côté depuis un an ne sera pas reprise. */
+const PLAYBACK_RETENTION_DAYS = 365;
+
 /** Tâches périodiques de nettoyage. */
 export function runMaintenance(ctx: AppContext, log: FastifyBaseLogger): void {
   try {
@@ -84,7 +87,11 @@ export function runMaintenance(ctx: AppContext, log: FastifyBaseLogger): void {
     const tokens = ctx.tokens.purgeExpired();
     const shares = ctx.shares.purgeExpired();
     const audit = ctx.audit.purgeOlderThan(ctx.config.auditRetentionDays);
-    if (sessions || tokens || shares || audit) log.info({ sessions, tokens, shares, audit }, 'Nettoyage effectué');
+    const invitations = ctx.invitations.purge();
+    const playback = ctx.playback.purgeOlderThan(PLAYBACK_RETENTION_DAYS);
+    const extractions = ctx.extractor.purge();
+    const removed = { sessions, tokens, shares, audit, invitations, playback, extractions };
+    if (Object.values(removed).some(Boolean)) log.info(removed, 'Nettoyage effectué');
   } catch (error) {
     log.error({ err: error }, 'Échec du nettoyage périodique');
   }

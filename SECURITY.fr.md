@@ -169,6 +169,34 @@ administrateur malveillant (il a, par conception, accès à tout).
 - Les jetons sont masqués dans les journaux. Limiteur dédié : 60 requêtes par minute et
   par IP.
 
+### Invitations
+
+- Réservées aux administrateurs. Liens de 256 bits à usage unique, valables 30 jours au plus et
+  révocables ; stockés hachés, avec une copie chiffrée, et masqués dans les journaux, comme les
+  liens de partage.
+- Le compte créé est toujours un compte ordinaire, aux limites fixées par l'administrateur. Le
+  lien cesse de fonctionner si son auteur est désactivé ou n'est plus administrateur.
+
+### Conversion des vidéos et archives
+
+- FFmpeg et 7-Zip traitent des fichiers venus de torrents, donc non fiables. Ils tournent dans
+  le conteneur du panneau (sans privilège, système en lecture seule, aucune capacité), sans
+  shell et sans les variables d'environnement du panneau (`APP_SECRET`, mots de passe).
+- Risque résiduel : ils tournent sous le même utilisateur que le panneau. Une faille de l'un
+  d'eux, exploitée par un fichier piégé, donnerait accès à ce que le panneau peut lire, mais pas
+  à l'hôte. Gardez l'image à jour ; `MEDIA_CONVERSION=false` désactive la conversion.
+- FFmpeg n'ouvre que des fichiers locaux, et seulement de vrais conteneurs audio et vidéo : une
+  liste de lecture déguisée en vidéo ne peut pas lui faire lire d'autres fichiers ni contacter
+  une adresse. Les conversions sont limitées en nombre et s'arrêtent avec la lecture.
+- Une archive est extraite dans un dossier caché, débarrassée des liens symboliques et des
+  fichiers spéciaux, puis mise en place sans rien écraser. L'espace libre et le quota de
+  l'utilisateur sont vérifiés avant. 7-Zip est le binaire officiel, vérifié par son empreinte.
+
+### Serveur multimédia
+
+- Adresse et clé réglées par les administrateurs ; la clé est chiffrée au repos, jamais renvoyée
+  à l'interface ni envoyée à une autre adresse que la sienne, et les redirections sont refusées.
+
 ### Applications et jetons d'accès
 
 - Les applications (Sonarr, Radarr…, métriques Prometheus) n'utilisent jamais le mot de passe
@@ -249,7 +277,7 @@ administrateur malveillant (il a, par conception, accès à tout).
 
 - Journal d'audit : connexions (réussies et échouées, méthode utilisée), changements de
   mot de passe et de 2FA, gestion des comptes, ajouts et suppressions de torrents et de
-  fichiers, liens de partage, flux et règles RSS, réglages (notifications, règles de partage,
+  fichiers, fichiers renommés, déplacés ou extraits, invitations, liens de partage, flux et règles RSS, réglages (notifications, règles de partage,
   sauvegardes, cloud), jetons d'accès créés ou révoqués, sauvegardes créées, téléchargées,
   supprimées ou restaurées, mises à jour demandées, installées ou échouées.
   Chaque entrée porte l'auteur, la cible et l'IP.

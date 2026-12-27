@@ -99,19 +99,20 @@ command with Docker.
 
 | Area | What Nimbus offers |
 |---|---|
-| **Dashboard** | Live and 15-minute transfer rates (interactive chart, table view), activity, ratio, storage, engine status, "reduced speed" mode |
-| **Torrents** | Add magnet links or `.torrent` files (drag and drop anywhere), filters, search, sorting, bulk actions, sequential download, details panel (files and priorities, trackers, peers), create a `.torrent` from a file or folder (and seed it right away) |
+| **Dashboard** | *Continue watching*, live and 15-minute transfer rates (interactive chart, table view), activity, ratio, storage, engine status, "reduced speed" mode |
+| **Torrents** | Add magnet links or `.torrent` files (drag and drop anywhere), filters, labels, search, sorting, bulk actions, sequential download, details panel (files and priorities, trackers, peers), create a `.torrent` from a file or folder (and seed it right away) |
 | **Seeding rules** | Per user: stop or remove finished torrents at a ratio or after a seeding time, with a preview of the torrents affected |
 | **Speed** | Scheduler (reduced speed at set hours and days) and a maximum rate per user, shared fairly between their active torrents |
 | **Trackers** | Edit announce URLs (add, edit, remove) and bulk-replace a domain or a passkey, with a preview; passkeys are masked on screen |
-| **Files** | File browser, in-browser video and audio playback with `.srt`/`.vtt` subtitles, image viewer, text and NFO preview, resumable downloads, folders zipped on the fly (files over 4 GB supported) |
+| **Playback** | Videos and audio in the browser with `.srt`/`.vtt` subtitles; formats the browser cannot read (HEVC, DTS, AC-3, AVI…) are converted on the fly with FFmpeg; choice of audio track; playback resumes where you stopped, on any device |
+| **Files** | File browser, new folders, rename and move without breaking seeding torrents, RAR/ZIP/7z/TAR extraction (on demand or when a download completes), disk cleanup (largest files, files without a torrent), image viewer, text and NFO preview, resumable downloads, folders zipped on the fly (files over 4 GB supported) |
 | **Sharing** | Public links with expiry, download limits and instant revocation |
 | **RSS** | Per-user feeds, one-click download of an article, automatic rules (must / must not contain, regular expressions, smart episode filter, add paused) with a preview of the matches |
 | **Notifications** | Push notifications on desktop and phone, with no third-party service (everyone gets their own finished downloads); for the team, ntfy, Discord, Telegram or JSON webhook: download complete, WARP tunnel down or restored, low disk space, sign-ins blocked after too many failures, new Nimbus version |
-| **Apps** | qBittorrent-compatible API for Sonarr, Radarr, Prowlarr and the like, with personal access tokens; Prometheus metrics and a ready-to-import Grafana dashboard |
+| **Apps** | qBittorrent-compatible API for Sonarr, Radarr, Prowlarr and the like, with personal access tokens; Prometheus metrics and a ready-to-import Grafana dashboard; Jellyfin or Plex library refreshed when a download completes |
 | **Cloud** | Copies finished downloads to Google Drive, OneDrive, Dropbox, S3, SFTP… with rclone, automatically or on demand, with progress tracking |
 | **Privacy** | BitTorrent traffic through Cloudflare WARP (free) or a VPN, kill-switch, protection status visible to everyone, IP seen by peers shown to administrators |
-| **Multi-user** | Isolated spaces (each user only sees their own torrents and files), quotas, administrator / user roles |
+| **Multi-user** | Isolated spaces (each user only sees their own torrents and files), quotas, administrator / user roles, single-use invitation links |
 | **Security** | Argon2id, passkeys (Face ID, Touch ID, Windows Hello, phone, security key), TOTP two-factor authentication with recovery codes, revocable sessions, CSRF protection, strict CSP, audit log (details in [SECURITY.md](SECURITY.md)) |
 | **Interface** | English and French, switchable from the sign-in page, the user menu or the account settings (API error messages follow the chosen language); light, dark or system theme; responsive; installable app (PWA) that opens magnet links |
 | **Administration** | Account management, qBittorrent settings (limits, queueing, ratio, privacy), filterable audit log, database backup and restore from the interface (automatic every day), emergency command-line tool |
@@ -141,6 +142,7 @@ command with Docker.
 | Interface | React 19, React Router, TanStack Query, Tailwind CSS 4, Vite, self-hosted fonts (Inter, JetBrains Mono) |
 | Engine | qBittorrent-nox 5.3 / libtorrent 2.1 (linuxserver.io image) |
 | Privacy | Official Cloudflare WARP client or Gluetun (VPN), nftables kill-switch |
+| Media | FFmpeg (on-the-fly conversion) and 7-Zip (archives), run by the panel at low priority |
 | Containers | Docker Compose: separate networks, read-only file systems, no Linux capabilities, unprivileged user |
 | Cloud (optional) | rclone 1.76 in its own container: reachable by the panel only, downloads mounted read-only |
 
@@ -322,6 +324,13 @@ become subfolders of the user's space, and additions follow the same rules as th
 (quota, checked links, audit log). If the program runs on another machine, map the paths
 (*Remote Path Mapping*): the *Applications* page shows the folder to use.
 
+### Jellyfin or Plex
+
+In *Settings › Applications*, an administrator enters the address of the media server and an
+API key (Jellyfin) or token (Plex). Its library is refreshed about thirty seconds after a
+download or an extraction completes. The media server needs its own access to the downloads
+folder (`DOWNLOADS_PATH`), read-only if you like.
+
 ### Prometheus metrics and Grafana
 
 An administrator creates a token with the "Metrics" usage, then Prometheus scrapes
@@ -377,6 +386,8 @@ All variables live in `.env` (commented template: `.env.example`).
 | `RCLONE_RC_PASS` | generated | Password of the rclone API (cloud option), reachable by the panel only |
 | `WARP_VERSION` | `2026.9.3927.0` | Cloudflare WARP client version |
 | `SESSION_IDLE_HOURS` / `SESSION_MAX_DAYS` | `24` / `7` | Session expiry (inactivity / absolute lifetime) |
+| `MEDIA_CONVERSION` | `true` | Converts on the fly the videos browsers cannot read |
+| `MEDIA_CONVERSION_MAX` | `2` | Videos converted at the same time, for all accounts |
 | `SHARES_ENABLED` | `true` | Enables public share links |
 | `AUDIT_RETENTION_DAYS` | `90` | Audit log retention |
 | `TRUST_PROXY` | `loopback,uniquelocal` | Trusted proxies for `X-Forwarded-For` |
@@ -518,7 +529,7 @@ npm run dev                           # API on :8080, interface on http://localh
 | Command | Effect |
 |---|---|
 | `npm run dev` | API (hot reload, TypeScript run natively by Node) and interface (Vite) |
-| `npm test` | 292 tests: RFC 6238 and RFC 8291 (Web Push encryption) vectors, WebAuthn passkeys (software authenticator, tampering attempts), Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, notifications, RSS isolation, update checks and the update assistant (success, rollback, diverged repository), qBittorrent-compatible API, backup and restore, seeding rules, rate sharing, cloud uploads, Prometheus metrics, API integration (authentication, 2FA, CSRF, isolation, shares) |
+| `npm test` | 292 tests: RFC 6238 and RFC 8291 (Web Push encryption) vectors, WebAuthn passkeys (software authenticator, tampering attempts), Argon2, ZIP validated by Python, path traversal, anti-SSRF tracker validation, WARP tunnel status, API message translation, playback and video conversion, archive extraction, file management, invitations, notifications, RSS isolation, update checks and the update assistant (success, rollback, diverged repository), qBittorrent-compatible API, backup and restore, seeding rules, rate sharing, cloud uploads, Prometheus metrics, API integration (authentication, 2FA, CSRF, isolation, shares) |
 | `npm run typecheck` | Strict TypeScript check of the server and the interface |
 | `npm run format:check` | Formatting check (Prettier) |
 | `npm run build` | Production build (interface + server) |
@@ -529,12 +540,14 @@ Docker images on every push and pull request.
 ```
 nimbus/
 ├── server/src/
-│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin, updates, backups, cloud,
-│   │                  push, seeding, torrent-creator, api-tokens, qbittorrent-compat, metrics
+│   ├── routes/        auth, users, invitations, torrents, rss, files, media, shares, stats, admin, updates,
+│   │                  backups, cloud, push, seeding, torrent-creator, media-library, api-tokens,
+│   │                  qbittorrent-compat, metrics
 │   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, push, cloud + rclone, backups,
-│   │                  seeding-rules, speed-limiter, privacy, sessions, updates, files…
+│   │                  seeding-rules, speed-limiter, privacy, sessions, updates, files, file-manager, storage,
+│   │                  extractor, media (conversion), playback, media-library, labels, invitations…
 │   ├── lib/           password (Argon2id), totp, webauthn + cbor, web-push, crypto (AES-GCM), zip (ZIP64),
-│   │                  prometheus, http-file
+│   │                  prometheus, http-file, archives (7-Zip), process (external tools)
 │   ├── plugins/       security (CSP, CSRF), auth (sessions, guards)
 │   ├── cli.ts         admin tool + qBittorrent.conf preparation
 │   └── index.ts       startup
@@ -563,9 +576,12 @@ nimbus/
 - Only magnet links and `.torrent` files are accepted from the interface (no http(s) URLs,
   for security); RSS accepts links to public addresses.
 - qBittorrent reads RSS feeds every 30 minutes: use "Refresh" to read one right away.
-- In-browser playback depends on the codecs your browser supports: H.264/AAC in MP4 or MKV
-  works everywhere, HEVC or DTS rarely. The "Download" button is always there for VLC or
-  mpv.
+- Converting a video takes processor power: a small server handles 1080p, but may not keep up
+  with 4K HEVC (the processor does the work, not a graphics card). HDR colors look washed out
+  once converted. When only the sound needs converting, the video is copied as is and costs
+  almost nothing. The "Download" button is always there for VLC or mpv.
+- Subtitles embedded in a video are not displayed; `.srt` and `.vtt` files next to it are.
+- Password-protected archives are not extracted.
 - The qBittorrent-compatible API covers what Sonarr, Radarr, Prowlarr and similar programs use,
   not the whole qBittorrent API.
 - Cloud upload copies files without removing them from the seedbox; a copy interrupted by an
@@ -581,5 +597,5 @@ For a confirmed bug, please open an [issue on GitHub](https://github.com/ThePhar
 
 ## License
 
-Released under the [MIT](LICENSE) license. qBittorrent, Cloudflare WARP and Gluetun remain
-subject to their own licenses and terms of use.
+Released under the [MIT](LICENSE) license. qBittorrent, FFmpeg, 7-Zip, Cloudflare WARP and
+Gluetun remain subject to their own licenses and terms of use.

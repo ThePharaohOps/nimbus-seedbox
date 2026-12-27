@@ -1,3 +1,4 @@
+import { labelsOf } from './labels.ts';
 import { rootCategory } from './ownership.ts';
 import type { QbtTorrent } from './qbittorrent.ts';
 
@@ -89,6 +90,7 @@ export interface TorrentDto {
   /** Dossier à ouvrir dans l'explorateur (racine du torrent ou dossier parent du fichier). */
   folder: string | null;
   tracker: string | null;
+  labels: string[];
   sequential: boolean;
   isPrivate: boolean | null;
   availability: number;
@@ -134,6 +136,7 @@ export function toTorrentDto(
     path: t.content_path ? options.relativePath(t.content_path) : null,
     folder: t.root_path || t.save_path ? options.relativePath(t.root_path || t.save_path) : null,
     tracker: trackerHost(t.tracker),
+    labels: labelsOf(t),
     sequential: Boolean(t.seq_dl),
     isPrivate: t.private ?? null,
     availability: t.availability ?? 0,

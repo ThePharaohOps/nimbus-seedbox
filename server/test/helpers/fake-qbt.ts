@@ -23,6 +23,8 @@ export class FakeQbt {
   readonly creations = new Map<string, QbtCreatorTask[]>();
   /** États que prendra la prochaine tâche créée (une étape par interrogation). */
   nextCreation: QbtCreatorTask['status'][] = ['Running', 'Finished'];
+  /** Fichiers des torrents, par empreinte (noms relatifs à `save_path`). */
+  readonly contents = new Map<string, string[]>();
   #rid = 0;
 
   install(ctx: AppContext): this {
@@ -104,7 +106,28 @@ export class FakeQbt {
       }),
       torrentsInfo: async (hashes: string[]) => hashes.flatMap((hash) => this.torrents.get(hash) ?? []),
       properties: async (hash: string) => ({ save_path: this.#torrent(hash).save_path }),
-      files: async (_hash: string) => [],
+      files: async (hash: string) =>
+        (this.contents.get(hash) ?? []).map((name, index) => ({
+          index,
+          name,
+          size: 1,
+          progress: 1,
+          priority: 1,
+          availability: 1,
+        })),
+      addTags: record('addTags', async (hashes: string[], tags: string[]) => {
+        for (const hash of hashes) this.#editTags(hash, (current) => [...new Set([...current, ...tags])]);
+      }),
+      removeTags: record('removeTags', async (hashes: string[], tags: string[]) => {
+        for (const hash of hashes) this.#editTags(hash, (current) => current.filter((tag) => !tags.includes(tag)));
+      }),
+      deleteTags: record('deleteTags', async (_tags: string[]) => {}),
+      setLocation: record('setLocation', async (hashes: string[], location: string) => {
+        for (const hash of hashes) this.onMove(this.#torrent(hash), location);
+      }),
+      renamePath: record('renamePath', async (hash: string, _kind: 'file' | 'folder', from: string, to: string) => {
+        this.onRename(this.#torrent(hash), from, to);
+      }),
       trackers: async (_hash: string) => [],
     } satisfies Partial<QBittorrentClient>;
     Object.assign(ctx.qbt, methods);
@@ -125,9 +148,18 @@ export class FakeQbt {
     return torrent;
   }
 
+  /** Effet d'un déplacement ou d'un renommage sur le disque, au choix du test. */
+  onMove: (torrent: QbtTorrent, location: string) => void = () => {};
+  onRename: (torrent: QbtTorrent, from: string, to: string) => void = () => {};
+
   /** Appels reçus pour une méthode donnée (arguments seuls). */
   callsTo(name: string): unknown[][] {
     return this.calls.filter(([method]) => method === name).map(([, ...args]) => args);
+  }
+
+  #editTags(hash: string, edit: (tags: string[]) => string[]): void {
+    const torrent = this.#torrent(hash);
+    torrent.tags = edit(torrent.tags.split(', ').filter(Boolean)).join(', ');
   }
 
   #torrent(hash: string): QbtTorrent {

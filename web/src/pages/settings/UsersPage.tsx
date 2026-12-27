@@ -13,6 +13,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AccountLimitFields, NO_LIMITS, inputsToLimits, limitsToInputs } from '../../components/AccountLimitFields.tsx';
 import { Avatar } from '../../components/layout/AppShell.tsx';
 import { PasswordStrength, generatePassword } from '../../components/PasswordFields.tsx';
 import { Button, IconButton } from '../../components/ui/button.tsx';
@@ -30,6 +31,7 @@ import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import { commonMessages } from '../../lib/messages.ts';
 import { queryKeys, useMe } from '../../lib/queries.ts';
 import type { AdminUser } from '../../lib/types.ts';
+import { InvitationsPanel } from './InvitationsPanel.tsx';
 
 const messages = defineMessages({
   fr: {
@@ -54,11 +56,6 @@ const messages = defineMessages({
     keepEmpty: 'Laisser vide pour ne pas changer',
     generate: 'Générer un mot de passe',
     role: 'Rôle',
-    quota: 'Quota (Go)',
-    quotaHint: 'Vide = illimité',
-    downloadLimit: 'Réception max. (Ko/s)',
-    uploadLimit: 'Envoi max. (Ko/s)',
-    limitHint: 'Vide = illimité · partagé entre ses torrents',
     disabledAccount: 'Compte désactivé',
     disabledAccountText: 'L’utilisateur est déconnecté et ne peut plus se connecter. Ses données sont conservées.',
     reset2faTitle: (name: string) => `Réinitialiser la 2FA et les passkeys de ${name} ?`,
@@ -113,11 +110,6 @@ const messages = defineMessages({
     keepEmpty: 'Leave empty to keep it unchanged',
     generate: 'Generate a password',
     role: 'Role',
-    quota: 'Quota (GB)',
-    quotaHint: 'Empty = unlimited',
-    downloadLimit: 'Max. download (KB/s)',
-    uploadLimit: 'Max. upload (KB/s)',
-    limitHint: 'Empty = unlimited · shared by their torrents',
     disabledAccount: 'Account disabled',
     disabledAccountText: 'The user is signed out and can no longer sign in. Their data is kept.',
     reset2faTitle: (name: string) => `Reset 2FA and passkeys for ${name}?`,
@@ -152,27 +144,6 @@ const messages = defineMessages({
   },
 });
 
-const GiB = 1024 ** 3;
-
-function quotaToInput(bytes: number | null): string {
-  return bytes ? String(Math.round((bytes / GiB) * 10) / 10) : '';
-}
-
-function inputToQuota(value: string): number | null {
-  const n = Number(value.replace(',', '.'));
-  return value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n * GiB) : null;
-}
-
-/** Débits saisis en Ko/s, stockés en octets/s (null : illimité). */
-function limitToInput(bytes: number | null): string {
-  return bytes ? String(Math.round(bytes / 1024)) : '';
-}
-
-function inputToLimit(value: string): number | null {
-  const n = Number(value);
-  return value.trim() && Number.isFinite(n) && n > 0 ? Math.round(n) * 1024 : null;
-}
-
 function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boolean; onClose: () => void }) {
   const t = useMessages(messages);
   const c = useMessages(commonMessages);
@@ -182,9 +153,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'admin' | 'user'>('user');
-  const [quota, setQuota] = useState('');
-  const [downloadLimit, setDownloadLimit] = useState('');
-  const [uploadLimit, setUploadLimit] = useState('');
+  const [limits, setLimits] = useState(NO_LIMITS);
   const [disabled, setDisabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -195,9 +164,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
     setUsername(user?.username ?? '');
     setPassword(editing ? '' : generatePassword(16));
     setRole(user?.role ?? 'user');
-    setQuota(quotaToInput(user?.quotaBytes ?? null));
-    setDownloadLimit(limitToInput(user?.downloadLimit ?? null));
-    setUploadLimit(limitToInput(user?.uploadLimit ?? null));
+    setLimits(user ? limitsToInputs(user) : NO_LIMITS);
     setDisabled(user?.disabled ?? false);
     setError(null);
     setCreated(null);
@@ -206,17 +173,12 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
   const submit = async () => {
     setBusy(true);
     setError(null);
-    const limits = {
-      quotaBytes: inputToQuota(quota),
-      downloadLimit: inputToLimit(downloadLimit),
-      uploadLimit: inputToLimit(uploadLimit),
-    };
     try {
       if (editing) {
         await api.updateUser(user.id, {
           role,
           disabled,
-          ...limits,
+          ...inputsToLimits(limits),
           ...(password ? { password } : {}),
         });
         toast.success(t.updated, password ? t.newTempPassword : undefined);
@@ -227,7 +189,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
           username: username.trim().toLowerCase(),
           password,
           role,
-          ...limits,
+          ...inputsToLimits(limits),
         });
         setCreated({ username: username.trim().toLowerCase(), password });
       }
@@ -350,37 +312,7 @@ function UserForm({ user, open, onClose }: { user: AdminUser | null; open: boole
               </Select>
             )}
           </Field>
-          <Field label={t.quota} hint={t.quotaHint}>
-            {(id, describedBy) => (
-              <Input
-                id={id}
-                aria-describedby={describedBy}
-                value={quota}
-                onChange={(e) => setQuota(e.target.value)}
-                inputMode="decimal"
-                placeholder={c.unlimited}
-              />
-            )}
-          </Field>
-          {(
-            [
-              [t.downloadLimit, downloadLimit, setDownloadLimit],
-              [t.uploadLimit, uploadLimit, setUploadLimit],
-            ] as const
-          ).map(([label, value, setValue]) => (
-            <Field key={label} label={label} hint={t.limitHint}>
-              {(id, describedBy) => (
-                <Input
-                  id={id}
-                  aria-describedby={describedBy}
-                  value={value}
-                  onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))}
-                  inputMode="numeric"
-                  placeholder={c.unlimited}
-                />
-              )}
-            </Field>
-          ))}
+          <AccountLimitFields value={limits} onChange={setLimits} />
         </div>
         {editing && (
           <Switch
@@ -441,7 +373,7 @@ export function UsersPage() {
   };
 
   return (
-    <>
+    <div className="space-y-6">
       <Panel
         title={t.title}
         description={t.subtitle}
@@ -554,7 +486,8 @@ export function UsersPage() {
           </ul>
         )}
       </Panel>
+      <InvitationsPanel />
       <UserForm open={formOpen} user={editing} onClose={() => setFormOpen(false)} />
-    </>
+    </div>
   );
 }

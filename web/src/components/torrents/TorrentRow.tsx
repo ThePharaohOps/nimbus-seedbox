@@ -12,6 +12,7 @@ import {
   Play,
   RadioTower,
   RefreshCw,
+  Tag,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -25,7 +26,7 @@ import type { Torrent } from '../../lib/types.ts';
 import { IconButton } from '../ui/button.tsx';
 import { copyText } from '../ui/copy.tsx';
 import { Checkbox } from '../ui/form.tsx';
-import { Meter } from '../ui/feedback.tsx';
+import { Badge, Meter } from '../ui/feedback.tsx';
 import { Menu } from '../ui/menu.tsx';
 import { StatusBadge, StatusIcon, isActiveDownload, isStopped, meterTone } from './status.tsx';
 import type { useTorrentActions } from './useTorrentActions.ts';
@@ -37,6 +38,7 @@ const messages = defineMessages({
     pause: 'Mettre en pause',
     details: 'Détails',
     trackers: 'Trackers…',
+    labels: 'Étiquettes…',
     openInFiles: 'Ouvrir dans Fichiers',
     recheck: 'Revérifier les données',
     reannounce: 'Réannoncer aux trackers',
@@ -60,6 +62,7 @@ const messages = defineMessages({
     pause: 'Pause',
     details: 'Details',
     trackers: 'Trackers…',
+    labels: 'Labels…',
     openInFiles: 'Open in Files',
     recheck: 'Recheck data',
     reannounce: 'Reannounce to trackers',
@@ -84,6 +87,7 @@ interface RowProps {
   selected: boolean;
   onSelect: (hash: string, selected: boolean) => void;
   onOpen: (hash: string, tab?: 'trackers') => void;
+  onEditLabels: (torrent: Torrent) => void;
   actions: ReturnType<typeof useTorrentActions>;
   showOwner: boolean;
 }
@@ -93,6 +97,7 @@ export const TorrentRow = memo(function TorrentRow({
   selected,
   onSelect,
   onOpen,
+  onEditLabels,
   actions,
   showOwner,
 }: RowProps) {
@@ -142,6 +147,7 @@ export const TorrentRow = memo(function TorrentRow({
               items={[
                 { label: m.details, icon: <Info />, onSelect: () => onOpen(t.hash) },
                 { label: m.trackers, icon: <RadioTower />, onSelect: () => onOpen(t.hash, 'trackers') },
+                { label: m.labels, icon: <Tag />, onSelect: () => onEditLabels(t) },
                 filesUrl !== null && {
                   label: m.openInFiles,
                   icon: <FolderOpen />,
@@ -204,6 +210,11 @@ export const TorrentRow = memo(function TorrentRow({
               @{t.owner}
             </span>
           )}
+          {t.labels.map((label) => (
+            <Badge key={label} tone="brand" className="max-w-40">
+              <span className="truncate">{label}</span>
+            </Badge>
+          ))}
         </div>
 
         <div className="mt-3 flex items-center gap-3">

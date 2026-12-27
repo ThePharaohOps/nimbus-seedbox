@@ -8,7 +8,7 @@ import { Banner } from '../components/ui/feedback.tsx';
 import { Field, Input, PasswordInput } from '../components/ui/form.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { defineMessages, useMessages } from '../lib/i18n.tsx';
-import { queryKeys, resetStatsHistory, useMe, useMeta } from '../lib/queries.ts';
+import { openSession, useMe, useMeta } from '../lib/queries.ts';
 import type { User } from '../lib/types.ts';
 import {
   autofillSupported,
@@ -118,10 +118,7 @@ export function LoginPage() {
   if (me) return <Navigate to={from} replace />;
 
   const finish = (user: User) => {
-    resetStatsHistory();
-    queryClient.clear();
-    queryClient.setQueryData(queryKeys.me, { user, recoveryCodesRemaining: null });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    openSession(queryClient, user);
     navigate(from, { replace: true });
   };
 

@@ -4,23 +4,33 @@ import {
   Download,
   Ellipsis,
   Eye,
+  EyeOff,
+  FileArchive,
   FilePlus2,
   FolderArchive,
+  FolderInput,
   FolderOpen,
+  FolderPlus,
   House,
   Link2,
+  Pencil,
   Play,
   Search,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { Extractions } from '../components/files/Extractions.tsx';
 import { FileIcon, isPreviewable } from '../components/files/FileIcon.tsx';
 import { MediaViewer } from '../components/files/MediaViewer.tsx';
 import { CreateTorrentDialog } from '../components/files/CreateTorrentDialog.tsx';
+import { MoveDialog } from '../components/files/MoveDialog.tsx';
+import { NameDialog, type NameTarget } from '../components/files/NameDialog.tsx';
 import { ShareDialog } from '../components/files/ShareDialog.tsx';
+import { WatchProgress, WatchedBadge } from '../components/files/WatchProgress.tsx';
 import { PageHeader } from '../components/layout/AppShell.tsx';
-import { IconButton, buttonClasses } from '../components/ui/button.tsx';
+import { Button, IconButton, buttonClasses } from '../components/ui/button.tsx';
 import { useConfirm } from '../components/ui/confirm.tsx';
 import { Banner, EmptyState, Skeleton } from '../components/ui/feedback.tsx';
 import { Input } from '../components/ui/form.tsx';
@@ -77,6 +87,15 @@ const messages = defineMessages({
     delete: 'Supprimer…',
     moreActions: 'Plus d’actions',
     items: (n: number) => `${n} élément${n > 1 ? 's' : ''}`,
+    newFolder: 'Nouveau dossier',
+    cleanup: 'Nettoyer le disque',
+    rename: 'Renommer…',
+    move: 'Déplacer…',
+    extract: 'Extraire',
+    extractFailed: 'Extraction impossible',
+    markWatched: 'Marquer comme vu',
+    markUnwatched: 'Marquer comme non vu',
+    actionFailed: 'Action impossible',
     onlyFile: 'Seul le fichier de ce torrent est affiché.',
     showFolder: 'Voir tout le dossier',
   },
@@ -122,10 +141,23 @@ const messages = defineMessages({
     delete: 'Delete…',
     moreActions: 'More actions',
     items: (n: number) => `${n} item${n === 1 ? '' : 's'}`,
+    newFolder: 'New folder',
+    cleanup: 'Clean up disk',
+    rename: 'Rename…',
+    move: 'Move…',
+    extract: 'Extract',
+    extractFailed: 'Could not extract',
+    markWatched: 'Mark as watched',
+    markUnwatched: 'Mark as not watched',
+    actionFailed: 'Action failed',
     onlyFile: 'Only this torrent’s file is shown.',
     showFolder: 'Show the whole folder',
   },
 });
+
+/** Archive que le serveur sait extraire ; d'une archive découpée, seul le premier volume. */
+const isArchive = ({ type, name }: FileEntry) =>
+  type === 'file' && /\.(rar|tar|(zip|7z)(\.001)?)$/i.test(name) && !/\.part0*([2-9]|[1-9]\d+)\.rar$/i.test(name);
 
 export function FilesPage() {
   const { data: me } = useMe();
@@ -142,6 +174,9 @@ export function FilesPage() {
   const [shareTarget, setShareTarget] = useState<{ path: string; name: string; isDir: boolean } | null>(null);
   const [torrentTarget, setTorrentTarget] = useState<{ path: string; name: string } | null>(null);
 
+  const [nameTarget, setNameTarget] = useState<NameTarget | null>(null);
+  const [moveTarget, setMoveTarget] = useState<{ path: string; name: string } | null>(null);
+
   const path = (params.get('path') ?? '').replace(/^\/+|\/+$/g, '');
   const { data, isLoading, isFetching, error } = useQuery({
     queryKey: queryKeys.files(path, false),
@@ -154,6 +189,14 @@ export function FilesPage() {
     setFilter('');
     setParams(next ? { path: next } : {});
   };
+
+  // Arrivée depuis « Continuer à regarder » : la lecture démarre aussitôt, une seule fois.
+  const playName = params.get('play');
+  useEffect(() => {
+    if (!playName || !data || data.path !== path) return;
+    setPreview(data.entries.find((e) => e.type === 'file' && e.name === playName) ?? null);
+    setParams(path ? { path } : {}, { replace: true });
+  }, [playName, data, path, setParams]);
 
   const segments = path ? path.split('/') : [];
   // Arrivée depuis un torrent d'un seul fichier : lui seul est affiché. S'il n'est pas (ou plus)
@@ -174,6 +217,27 @@ export function FilesPage() {
     else window.location.href = fileUrl.download(entry.path);
   };
 
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['files'] });
+
+  const extract = async (entry: FileEntry) => {
+    try {
+      await api.extract(entry.path);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.extractions });
+    } catch (err) {
+      toast.error(t.extractFailed, err instanceof ApiError ? err.message : undefined);
+    }
+  };
+
+  const setWatched = async (entry: FileEntry, watched: boolean) => {
+    try {
+      await api.setWatched(entry.path, watched);
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.unfinished });
+    } catch (err) {
+      toast.error(t.actionFailed, err instanceof ApiError ? err.message : undefined);
+    }
+  };
+
   const remove = async (entry: FileEntry) => {
     const { confirmed } = await confirm({
       title: entry.type === 'dir' ? t.deleteFolder : t.deleteFile,
@@ -185,7 +249,7 @@ export function FilesPage() {
     try {
       await api.deleteFiles([entry.path]);
       toast.success(t.deleted, entry.name);
-      void queryClient.invalidateQueries({ queryKey: ['files'] });
+      refresh();
     } catch (err) {
       toast.error(t.deleteFailed, err instanceof ApiError ? err.message : undefined);
     }
@@ -205,13 +269,20 @@ export function FilesPage() {
               : t.subtitle
         }
         actions={
-          entries.length > 0 &&
-          !onlyFile && (
-            <a href={fileUrl.download(path)} className={buttonClasses('secondary')} download>
-              <FolderArchive className="size-4" />
-              {path ? t.downloadFolder : t.downloadAll}
-            </a>
-          )
+          <>
+            <Link to="/files/cleanup" className={buttonClasses('ghost')}>
+              <Sparkles className="size-4" /> {t.cleanup}
+            </Link>
+            <Button icon={<FolderPlus className="size-4" />} onClick={() => setNameTarget({ folder: path })}>
+              {t.newFolder}
+            </Button>
+            {entries.length > 0 && !onlyFile && (
+              <a href={fileUrl.download(path)} className={buttonClasses('secondary')} download>
+                <FolderArchive className="size-4" />
+                {path ? t.downloadFolder : t.downloadAll}
+              </a>
+            )}
+          </>
         }
       />
 
@@ -260,6 +331,8 @@ export function FilesPage() {
           />
         </div>
       </div>
+
+      {meta?.extraction && <Extractions />}
 
       {onlyFile && !error && (
         <Banner
@@ -331,12 +404,18 @@ export function FilesPage() {
                   >
                     <FileIcon kind={entry.kind} />
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-ink group-hover:text-brand-ink">
-                        {entry.name}
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-sm font-medium text-ink group-hover:text-brand-ink">
+                          {entry.name}
+                        </span>
+                        {entry.progress?.watched && <WatchedBadge />}
                       </span>
                       <span className="block text-xs text-ink-3 md:hidden">
                         {entry.type === 'dir' ? t.folder : formatBytes(entry.size)} · {relativeTime(entry.mtime)}
                       </span>
+                      {entry.progress && entry.progress.position > 0 && (
+                        <WatchProgress progress={entry.progress} className="mt-1 block max-w-64" />
+                      )}
                     </span>
                   </button>
                   <span className="hidden text-right text-sm tabular-nums text-ink-2 md:block">
@@ -389,12 +468,34 @@ export function FilesPage() {
                           onSelect: () =>
                             setShareTarget({ path: entry.path, name: entry.name, isDir: entry.type === 'dir' }),
                         },
+                        (entry.kind === 'video' || entry.progress !== null) && {
+                          label: entry.progress?.watched ? t.markUnwatched : t.markWatched,
+                          icon: entry.progress?.watched ? <EyeOff /> : <Eye />,
+                          onSelect: () => void setWatched(entry, !entry.progress?.watched),
+                        },
+                        meta?.extraction === true &&
+                          isArchive(entry) && {
+                            label: t.extract,
+                            icon: <FileArchive />,
+                            onSelect: () => void extract(entry),
+                          },
                         {
                           label: t.createTorrent,
                           icon: <FilePlus2 />,
                           onSelect: () => setTorrentTarget({ path: entry.path, name: entry.name }),
                         },
                         'separator',
+                        {
+                          label: t.rename,
+                          icon: <Pencil />,
+                          onSelect: () =>
+                            setNameTarget({ path: entry.path, name: entry.name, isDir: entry.type === 'dir' }),
+                        },
+                        {
+                          label: t.move,
+                          icon: <FolderInput />,
+                          onSelect: () => setMoveTarget({ path: entry.path, name: entry.name }),
+                        },
                         { label: t.delete, icon: <Trash2 />, onSelect: () => void remove(entry), danger: true },
                       ]}
                       trigger={(props) => (
@@ -424,6 +525,8 @@ export function FilesPage() {
         onNavigate={setPreview}
       />
       <ShareDialog target={shareTarget} onClose={() => setShareTarget(null)} />
+      <NameDialog target={nameTarget} onClose={() => setNameTarget(null)} onDone={refresh} />
+      <MoveDialog target={moveTarget} onClose={() => setMoveTarget(null)} onDone={refresh} />
       <CreateTorrentDialog target={torrentTarget} onClose={() => setTorrentTarget(null)} />
     </>
   );

@@ -3,12 +3,15 @@ import {
   ArrowDownUp,
   ArrowUpCircle,
   DatabaseBackup,
+  FileArchive,
+  FilePen,
   FileX,
   Fingerprint,
   KeyRound,
   Link2,
   LogIn,
   LogOut,
+  MailPlus,
   RadioTower,
   Rss,
   ScrollText,
@@ -48,11 +51,17 @@ const ACTIONS: Record<string, { icon: LucideIcon; alert?: boolean }> = {
   'user.created': { icon: UserCog },
   'user.updated': { icon: UserCog },
   'user.deleted': { icon: UserCog, alert: true },
+  'invitation.created': { icon: MailPlus },
+  'invitation.revoked': { icon: MailPlus },
+  'invitation.accepted': { icon: UserCog },
   'torrent.added': { icon: ArrowDownUp },
   'torrent.deleted': { icon: ArrowDownUp },
   'torrent.trackers_updated': { icon: RadioTower },
   'torrent.trackers_replaced': { icon: RadioTower },
   'file.deleted': { icon: FileX },
+  'file.renamed': { icon: FilePen },
+  'file.moved': { icon: FilePen },
+  'file.extracted': { icon: FileArchive },
   'share.created': { icon: Link2 },
   'share.revoked': { icon: Link2 },
   'share.downloaded': { icon: Link2 },
@@ -66,6 +75,8 @@ const ACTIONS: Record<string, { icon: LucideIcon; alert?: boolean }> = {
   'settings.seeding_updated': { icon: Settings },
   'settings.backups_updated': { icon: Settings },
   'settings.cloud_updated': { icon: Settings },
+  'settings.extraction_updated': { icon: Settings },
+  'settings.library_updated': { icon: Settings },
   'backup.created': { icon: DatabaseBackup },
   'backup.deleted': { icon: DatabaseBackup },
   'backup.downloaded': { icon: DatabaseBackup, alert: true },
@@ -80,6 +91,7 @@ const FILTERS = [
   'auth.',
   'auth.login_failed',
   'user.',
+  'invitation.',
   'torrent.',
   'file.',
   'share.',
@@ -108,11 +120,17 @@ const messages = defineMessages({
       'user.created': 'Utilisateur créé',
       'user.updated': 'Utilisateur modifié',
       'user.deleted': 'Utilisateur supprimé',
+      'invitation.created': 'Invitation créée',
+      'invitation.revoked': 'Invitation annulée',
+      'invitation.accepted': 'Compte créé par invitation',
       'torrent.added': 'Torrent ajouté',
       'torrent.deleted': 'Torrent supprimé',
       'torrent.trackers_updated': 'Trackers modifiés',
       'torrent.trackers_replaced': 'Trackers remplacés en lot',
       'file.deleted': 'Fichier supprimé',
+      'file.renamed': 'Fichier renommé',
+      'file.moved': 'Fichier déplacé',
+      'file.extracted': 'Archive extraite',
       'share.created': 'Lien de partage créé',
       'share.revoked': 'Lien de partage révoqué',
       'share.downloaded': 'Téléchargement via un lien',
@@ -126,6 +144,8 @@ const messages = defineMessages({
       'settings.seeding_updated': 'Règle de partage modifiée',
       'settings.backups_updated': 'Réglages des sauvegardes modifiés',
       'settings.cloud_updated': 'Réglages de l’envoi vers le cloud modifiés',
+      'settings.extraction_updated': 'Extraction automatique modifiée',
+      'settings.library_updated': 'Serveur multimédia modifié',
       'backup.created': 'Sauvegarde créée',
       'backup.deleted': 'Sauvegarde supprimée',
       'backup.downloaded': 'Sauvegarde téléchargée',
@@ -140,6 +160,7 @@ const messages = defineMessages({
       'auth.login_failed': 'Échecs de connexion',
       'user.': 'Utilisateurs',
       'torrent.': 'Torrents',
+      'invitation.': 'Invitations',
       'file.': 'Fichiers',
       'share.': 'Partages',
       'rss.': 'RSS',
@@ -202,11 +223,17 @@ const messages = defineMessages({
       'user.created': 'User created',
       'user.updated': 'User updated',
       'user.deleted': 'User deleted',
+      'invitation.created': 'Invitation created',
+      'invitation.revoked': 'Invitation cancelled',
+      'invitation.accepted': 'Account created by invitation',
       'torrent.added': 'Torrent added',
       'torrent.deleted': 'Torrent deleted',
       'torrent.trackers_updated': 'Trackers edited',
       'torrent.trackers_replaced': 'Trackers bulk-replaced',
       'file.deleted': 'File deleted',
+      'file.renamed': 'File renamed',
+      'file.moved': 'File moved',
+      'file.extracted': 'Archive extracted',
       'share.created': 'Share link created',
       'share.revoked': 'Share link revoked',
       'share.downloaded': 'Download via a link',
@@ -220,6 +247,8 @@ const messages = defineMessages({
       'settings.seeding_updated': 'Seeding rule changed',
       'settings.backups_updated': 'Backup settings changed',
       'settings.cloud_updated': 'Cloud upload settings changed',
+      'settings.extraction_updated': 'Automatic extraction changed',
+      'settings.library_updated': 'Media server changed',
       'backup.created': 'Backup created',
       'backup.deleted': 'Backup deleted',
       'backup.downloaded': 'Backup downloaded',
@@ -234,6 +263,7 @@ const messages = defineMessages({
       'auth.login_failed': 'Failed sign-ins',
       'user.': 'Users',
       'torrent.': 'Torrents',
+      'invitation.': 'Invitations',
       'file.': 'Files',
       'share.': 'Shares',
       'rss.': 'RSS',
@@ -290,7 +320,9 @@ function describe(entry: AuditEntry): string | null {
         ? t.withRecovery
         : d.method === 'passkey'
           ? t.withPasskey
-          : t.withPassword;
+          : d.method === 'invitation'
+            ? null
+            : t.withPassword;
   if (entry.action === 'auth.login_failed')
     return d.reason === '2fa'
       ? t.wrong2fa
@@ -323,6 +355,8 @@ function describe(entry: AuditEntry): string | null {
   if (entry.action === 'settings.updated' && Array.isArray(d.keys)) return (d.keys as string[]).join(', ');
   if (entry.action === 'settings.updates_updated')
     return `${t.autoCheck(Boolean(d.check))}, ${t.autoInstall(Boolean(d.auto))}`;
+  if (entry.action === 'file.renamed') return `→ ${String(d.name)}`;
+  if (entry.action === 'file.moved') return `→ ${String(d.folder)}`;
   if (entry.action === 'settings.cloud_updated') {
     if (typeof d.remote !== 'string') return t.noDestination;
     return `${d.remote}:${String(d.folder ?? '')}${d.auto ? t.cloudAuto : ''}`;

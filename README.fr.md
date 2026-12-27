@@ -100,19 +100,20 @@ Docker.
 
 | Domaine | Ce que propose Nimbus |
 |---|---|
-| **Tableau de bord** | Débits en direct et sur 15 minutes (graphique interactif, vue tableau), activité, ratio, stockage, état du moteur, mode « vitesse réduite » |
-| **Torrents** | Ajout par liens magnet ou fichiers `.torrent` (glisser-déposer n'importe où), filtres, recherche, tri, actions groupées, téléchargement séquentiel, panneau de détails (fichiers et priorités, trackers, pairs), création d'un `.torrent` depuis un fichier ou un dossier (puis partage immédiat) |
+| **Tableau de bord** | *Continuer à regarder*, débits en direct et sur 15 minutes (graphique interactif, vue tableau), activité, ratio, stockage, état du moteur, mode « vitesse réduite » |
+| **Torrents** | Ajout par liens magnet ou fichiers `.torrent` (glisser-déposer n'importe où), filtres, étiquettes, recherche, tri, actions groupées, téléchargement séquentiel, panneau de détails (fichiers et priorités, trackers, pairs), création d'un `.torrent` depuis un fichier ou un dossier (puis partage immédiat) |
 | **Règles de partage** | Pour chaque utilisateur : arrêt ou suppression de ses torrents terminés à un ratio ou après une durée de partage, avec aperçu des torrents concernés |
 | **Débits** | Planificateur (vitesse réduite à certaines heures et certains jours) et débit maximal par utilisateur, réparti équitablement entre ses torrents actifs |
 | **Trackers** | Modification des URL d'annonce (ajout, édition, retrait) et remplacement en lot d'un domaine ou d'une passkey, avec aperçu ; passkeys masquées à l'affichage |
-| **Fichiers** | Explorateur, lecture vidéo et audio dans le navigateur avec sous-titres `.srt`/`.vtt`, visionneuse d'images, aperçu des textes et NFO, téléchargements avec reprise, dossiers en ZIP générés à la volée (fichiers de plus de 4 Go pris en charge) |
+| **Lecture** | Vidéos et sons dans le navigateur avec sous-titres `.srt`/`.vtt` ; les formats qu'il ne sait pas lire (HEVC, DTS, AC-3, AVI…) sont convertis à la volée avec FFmpeg ; choix de la piste audio ; reprise là où vous vous étiez arrêté, sur n'importe quel appareil |
+| **Fichiers** | Explorateur, nouveaux dossiers, renommage et déplacement sans casser les torrents en partage, extraction RAR/ZIP/7z/TAR (à la demande ou à la fin d'un téléchargement), nettoyage du disque (plus gros fichiers, fichiers sans torrent), visionneuse d'images, aperçu des textes et NFO, téléchargements avec reprise, dossiers en ZIP générés à la volée (fichiers de plus de 4 Go pris en charge) |
 | **Partage** | Liens publics avec expiration, nombre de téléchargements limité et révocation immédiate |
 | **RSS** | Flux propres à chaque utilisateur, téléchargement d'un article en un clic, règles automatiques (doit contenir / ne doit pas contenir, expressions régulières, filtre intelligent d'épisodes, ajout en pause) avec aperçu des correspondances |
 | **Notifications** | Notifications push sur ordinateur et téléphone, sans service tiers (chacun reçoit la fin de ses téléchargements) ; pour l'équipe, ntfy, Discord, Telegram ou webhook JSON : téléchargement terminé, tunnel WARP coupé ou rétabli, espace disque faible, connexions bloquées après trop d'échecs, nouvelle version de Nimbus |
-| **Applications** | API compatible qBittorrent pour Sonarr, Radarr, Prowlarr et consorts, avec des jetons d'accès personnels ; métriques Prometheus et tableau de bord Grafana prêt à importer |
+| **Applications** | API compatible qBittorrent pour Sonarr, Radarr, Prowlarr et consorts, avec des jetons d'accès personnels ; métriques Prometheus et tableau de bord Grafana prêt à importer ; bibliothèque Jellyfin ou Plex actualisée à la fin d'un téléchargement |
 | **Cloud** | Copie des téléchargements terminés vers Google Drive, OneDrive, Dropbox, S3, SFTP… avec rclone, automatique ou à la demande, avec suivi de la progression |
 | **Confidentialité** | Trafic BitTorrent par Cloudflare WARP (gratuit) ou par un VPN, coupe-circuit, état de la protection visible par tous, IP vue par les pairs affichée aux administrateurs |
-| **Multi-utilisateur** | Espaces cloisonnés (chacun ne voit que ses torrents et ses fichiers), quotas, rôles administrateur / utilisateur |
+| **Multi-utilisateur** | Espaces cloisonnés (chacun ne voit que ses torrents et ses fichiers), quotas, rôles administrateur / utilisateur, liens d'invitation à usage unique |
 | **Sécurité** | Argon2id, passkeys (Face ID, Touch ID, Windows Hello, téléphone, clé de sécurité), double authentification TOTP et codes de secours, sessions révocables, protection CSRF, CSP stricte, journal d'audit (détail dans [SECURITY.fr.md](SECURITY.fr.md)) |
 | **Interface** | Français et anglais, au choix depuis la page de connexion, le menu utilisateur ou les paramètres du compte (les messages d’erreur de l’API suivent la langue choisie) ; thème clair, sombre ou celui du système ; responsive ; application installable (PWA) qui ouvre les liens magnet |
 | **Administration** | Gestion des comptes, réglages de qBittorrent (limites, file d'attente, ratio, confidentialité), journal d'audit filtrable, sauvegarde et restauration de la base depuis l'interface (automatique chaque jour), outil en ligne de commande de secours |
@@ -142,6 +143,7 @@ Docker.
 | Interface | React 19, React Router, TanStack Query, Tailwind CSS 4, Vite, polices auto-hébergées (Inter, JetBrains Mono) |
 | Moteur | qBittorrent-nox 5.3 / libtorrent 2.1 (image linuxserver.io) |
 | Confidentialité | Client Cloudflare WARP officiel ou Gluetun (VPN), coupe-circuit nftables |
+| Multimédia | FFmpeg (conversion à la volée) et 7-Zip (archives), lancés par le panneau avec une priorité basse |
 | Conteneurs | Docker Compose : réseaux séparés, système de fichiers en lecture seule, aucune capacité Linux, utilisateur non privilégié |
 | Cloud (optionnel) | rclone 1.76 dans son propre conteneur : joignable par le seul panneau, téléchargements montés en lecture seule |
 
@@ -329,6 +331,14 @@ les mêmes règles que l'interface (quota, liens vérifiés, journal d'audit). S
 tourne sur une autre machine, faites correspondre les chemins (*Remote Path Mapping*) : la
 page *Applications* indique le dossier à utiliser.
 
+### Jellyfin ou Plex
+
+Dans *Paramètres › Applications*, un administrateur indique l'adresse du serveur multimédia et
+une clé d'API (Jellyfin) ou un jeton (Plex). Sa bibliothèque est actualisée une trentaine de
+secondes après la fin d'un téléchargement ou d'une extraction. Le serveur multimédia doit avoir
+son propre accès au dossier des téléchargements (`DOWNLOADS_PATH`), en lecture seule si vous
+le souhaitez.
+
 ### Métriques Prometheus et Grafana
 
 Un administrateur crée un jeton d'usage « Métriques », puis Prometheus interroge
@@ -387,6 +397,8 @@ Toutes les variables sont dans `.env` (modèle commenté : `.env.example`).
 | `RCLONE_RC_PASS` | généré | Mot de passe de l'API de rclone (option cloud), joignable par le panneau seulement |
 | `WARP_VERSION` | `2026.9.3927.0` | Version du client Cloudflare WARP |
 | `SESSION_IDLE_HOURS` / `SESSION_MAX_DAYS` | `24` / `7` | Expiration des sessions (inactivité / durée absolue) |
+| `MEDIA_CONVERSION` | `true` | Convertit à la volée les vidéos que les navigateurs ne savent pas lire |
+| `MEDIA_CONVERSION_MAX` | `2` | Nombre de vidéos converties en même temps, pour tous les comptes |
 | `SHARES_ENABLED` | `true` | Active les liens de partage publics |
 | `AUDIT_RETENTION_DAYS` | `90` | Conservation du journal d'audit |
 | `TRUST_PROXY` | `loopback,uniquelocal` | Proxys de confiance pour `X-Forwarded-For` |
@@ -533,7 +545,7 @@ npm run dev                           # API sur :8080, interface sur http://loca
 | Commande | Effet |
 |---|---|
 | `npm run dev` | API (rechargement à chaud, TypeScript exécuté nativement par Node) et interface (Vite) |
-| `npm test` | 292 tests : vecteurs RFC 6238 et RFC 8291 (chiffrement Web Push), passkeys WebAuthn (authentificateur logiciel, tentatives de fraude), Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, notifications, cloisonnement RSS, vérification des versions et assistant de mise à jour (réussite, retour arrière, dépôt divergent), API compatible qBittorrent, sauvegarde et restauration, règles de partage, répartition des débits, envois vers le cloud, métriques Prometheus, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
+| `npm test` | 292 tests : vecteurs RFC 6238 et RFC 8291 (chiffrement Web Push), passkeys WebAuthn (authentificateur logiciel, tentatives de fraude), Argon2, ZIP validé par Python, traversée de chemins, validation anti-SSRF des trackers, état du tunnel WARP, traduction des messages de l’API, lecture et conversion des vidéos, extraction d'archives, rangement des fichiers, invitations, notifications, cloisonnement RSS, vérification des versions et assistant de mise à jour (réussite, retour arrière, dépôt divergent), API compatible qBittorrent, sauvegarde et restauration, règles de partage, répartition des débits, envois vers le cloud, métriques Prometheus, intégration de l'API (authentification, 2FA, CSRF, cloisonnement, partages) |
 | `npm run typecheck` | Vérification TypeScript stricte du serveur et de l'interface |
 | `npm run format:check` | Vérification du formatage (Prettier) |
 | `npm run build` | Build de production (interface + serveur) |
@@ -544,12 +556,14 @@ les images Docker à chaque push et pull request.
 ```
 nimbus/
 ├── server/src/
-│   ├── routes/        auth, users, torrents, rss, files, shares, stats, admin, updates, backups, cloud,
-│   │                  push, seeding, torrent-creator, api-tokens, qbittorrent-compat, metrics
+│   ├── routes/        auth, users, invitations, torrents, rss, files, media, shares, stats, admin, updates,
+│   │                  backups, cloud, push, seeding, torrent-creator, media-library, api-tokens,
+│   │                  qbittorrent-compat, metrics
 │   ├── services/      qbittorrent (client), torrent-sync, rss, notifications, push, cloud + rclone, backups,
-│   │                  seeding-rules, speed-limiter, privacy, sessions, updates, files…
+│   │                  seeding-rules, speed-limiter, privacy, sessions, updates, files, file-manager, storage,
+│   │                  extractor, media (conversion), playback, media-library, labels, invitations…
 │   ├── lib/           password (Argon2id), totp, webauthn + cbor, web-push, crypto (AES-GCM), zip (ZIP64),
-│   │                  prometheus, http-file
+│   │                  prometheus, http-file, archives (7-Zip), process (outils externes)
 │   ├── plugins/       security (CSP, CSRF), auth (sessions, gardes)
 │   ├── cli.ts         outil d'administration + préparation de qBittorrent.conf
 │   └── index.ts       démarrage
@@ -578,9 +592,14 @@ nimbus/
 - Depuis l'interface, seuls les liens magnet et les fichiers `.torrent` sont acceptés (pas
   d'URL http(s), par sécurité) ; le RSS accepte les liens vers des adresses publiques.
 - qBittorrent lit les flux RSS toutes les 30 minutes : « Actualiser » en force la lecture.
-- La lecture dans le navigateur dépend des codecs qu'il prend en charge : H.264/AAC en MP4
-  ou MKV fonctionne partout, HEVC ou DTS rarement. Le bouton « Télécharger » reste
+- Convertir une vidéo demande du processeur : un petit serveur s'en sort en 1080p, mais peut ne
+  pas suivre en 4K HEVC (c'est le processeur qui travaille, pas une carte graphique). Les
+  couleurs HDR paraissent délavées une fois converties. Quand seul le son est à convertir,
+  l'image est recopiée telle quelle et ne coûte presque rien. Le bouton « Télécharger » reste
   disponible pour VLC ou mpv.
+- Les sous-titres intégrés à une vidéo ne sont pas affichés ; les fichiers `.srt` et `.vtt`
+  placés à côté le sont.
+- Les archives protégées par un mot de passe ne sont pas extraites.
 - L'API compatible qBittorrent couvre ce dont se servent Sonarr, Radarr, Prowlarr et les
   programmes semblables, pas l'intégralité de l'API de qBittorrent.
 - L'envoi vers le cloud copie les fichiers sans les retirer de la seedbox ; une copie
@@ -598,5 +617,5 @@ Pour un bug confirmé, ouvrez plutôt un [ticket sur GitHub](https://github.com/
 
 ## Licence
 
-Distribué sous licence [MIT](LICENSE). qBittorrent, Cloudflare WARP et Gluetun restent
-soumis à leurs propres licences et conditions d'utilisation.
+Distribué sous licence [MIT](LICENSE). qBittorrent, FFmpeg, 7-Zip, Cloudflare WARP et
+Gluetun restent soumis à leurs propres licences et conditions d'utilisation.

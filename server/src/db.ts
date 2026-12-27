@@ -178,6 +178,49 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);
   `,
+  // v9 : reprise de lecture, invitations et extraction d'archives. Les chemins sont relatifs au
+  // dossier des téléchargements. `position` et `duration` : en secondes.
+  `
+  CREATE TABLE playback (
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    path       TEXT    NOT NULL,
+    position   REAL    NOT NULL DEFAULT 0,
+    duration   REAL    NOT NULL DEFAULT 0,
+    watched    INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, path)
+  ) WITHOUT ROWID;
+  CREATE INDEX playback_recent ON playback(user_id, updated_at);
+
+  CREATE TABLE invitations (
+    id             TEXT    PRIMARY KEY,
+    token_hash     TEXT    NOT NULL UNIQUE,
+    token_enc      TEXT    NOT NULL,            -- jeton chiffré (AES-256-GCM) pour pouvoir recopier le lien
+    created_by     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    note           TEXT    NOT NULL DEFAULT '',
+    quota_bytes    INTEGER,
+    download_limit INTEGER,
+    upload_limit   INTEGER,
+    created_at     INTEGER NOT NULL,
+    expires_at     INTEGER NOT NULL,
+    accepted_at    INTEGER,
+    accepted_by    TEXT
+  );
+
+  CREATE TABLE extractions (
+    id          INTEGER PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    source      TEXT    NOT NULL,
+    destination TEXT,
+    origin      TEXT    NOT NULL CHECK (origin IN ('auto', 'manual')),
+    state       TEXT    NOT NULL CHECK (state IN ('queued', 'running', 'done', 'failed')),
+    bytes       INTEGER NOT NULL DEFAULT 0,
+    error       TEXT,
+    created_at  INTEGER NOT NULL,
+    finished_at INTEGER
+  );
+  CREATE INDEX extractions_user ON extractions(user_id, state);
+  `,
 ];
 
 /** Version du schéma de la base (nombre de migrations). */

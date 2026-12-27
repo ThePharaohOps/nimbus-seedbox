@@ -3,6 +3,37 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Resume playback.** Videos (and long audio files) resume where you stopped, on any device.
+  *Continue watching* on the dashboard, progress bar and *Watched* mark in *Files*.
+- **Play every format.** Videos the browser cannot read (HEVC, DTS, AC-3, AVI, WMV…) are
+  converted on the fly with FFmpeg, with normal seeking and nothing written to disk. When the
+  picture is already readable it is copied as is, so only the sound is converted. Audio track
+  menu when a video has several. `MEDIA_CONVERSION` turns it off, `MEDIA_CONVERSION_MAX` sets
+  how many videos are converted at once (2 by default).
+- **Invitation links** (*Settings › Users*): the person creates their own account, with the
+  quota and speed limits you chose. Single use, expiring, revocable.
+- **Disk cleanup** (*Files › Clean up disk*): breakdown by type, largest files, and files that
+  no longer belong to any torrent, which can be deleted in bulk.
+- **Archive extraction** (RAR including multi-volume, ZIP, 7z, TAR) from the file menu, or
+  automatically when a download completes (*Settings › Server*, off by default). The archive
+  stays in place and keeps seeding; extracted files count towards the quota.
+- **Create folders, rename and move** files and folders. Torrents are moved through qBittorrent
+  and keep seeding; share links and playback positions follow.
+- **Labels** to classify and filter torrents, one by one or in bulk.
+- **Jellyfin or Plex** (*Settings › Applications*): the library is refreshed when a download or
+  an extraction completes.
+
+### Changed
+
+- The Docker image now includes FFmpeg and 7-Zip, and is larger. The panel's memory limit goes
+  from 768 MB to 2 GB, for video conversion.
+- nginx configurations in `deploy/nginx`: invitation tokens are masked in the logs. If you copied
+  one of these files, copy the new `map` line.
+
 ## [1.3.2] - 2026-12-27
 
 ### Fixed
