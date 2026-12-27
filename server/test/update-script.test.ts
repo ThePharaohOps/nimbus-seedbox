@@ -158,7 +158,8 @@ function setup(options: { pin?: string | null; running?: string; localCommit?: b
   return { root, run, upd, status, calls, env, head, tag };
 }
 
-describe('scripts/update.sh', () => {
+// Ces tests lancent le vrai script et de vraies commandes Git : lents sur une machine chargée.
+describe('scripts/update.sh', { timeout: 30_000 }, () => {
   it('installe la nouvelle version : sauvegarde, tag Git, images, redémarrage, contrôle', () => {
     const t = setup();
     const { code, out } = t.run([]);

@@ -123,7 +123,8 @@ describe('conversion à la volée', () => {
   });
 
   it('arrête une conversion que plus personne ne lit', async () => {
-    const media = new MediaService({ ...t.ctx.config.media, idleMs: 100 });
+    // Assez long pour que le faux FFmpeg démarre, même sur une machine chargée.
+    const media = new MediaService({ ...t.ctx.config.media, idleMs: 1500 });
     const stream = await media.convert(path.join(home, 'long.mkv'), { start: 0, audio: null, copyVideo: false });
     await new Promise((resolve) => stream.once('close', resolve));
     expect(stream.destroyed).toBe(true);

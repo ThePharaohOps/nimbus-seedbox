@@ -212,19 +212,8 @@ export class ExtractorService {
 
   async #process(row: ExtractionRow, signal: AbortSignal): Promise<void> {
     this.#db.prepare(`UPDATE extractions SET state = 'running' WHERE id = ?`).run(row.id);
-    const archive = this.#absolute(row.source);
-    const parent = path.dirname(archive);
-    const temporary = path.join(parent, `.extraction-${row.id}`);
     try {
-      await fs.promises.rm(temporary, { recursive: true, force: true });
-      if (!fs.existsSync(archive)) throw new ArchiveError('Archive introuvable');
-      const bytes = await archiveSize(this.#options.sevenZip, archive);
-      await this.#assertRoom(row.user_id, bytes);
-      await extractArchive(this.#options.sevenZip, archive, temporary, {
-        signal,
-        onProgress: (percent) => this.#progress.set(row.id, percent),
-      });
-      const destination = await this.#install(temporary, parent, archiveBaseName(path.basename(archive))!);
+      const { destination, bytes } = await this.#extract(row, signal);
       this.#db
         .prepare(`UPDATE extractions SET state = 'done', destination = ?, bytes = ?, finished_at = ? WHERE id = ?`)
         .run(this.#options.files.toRootPath(destination), bytes, Date.now(), row.id);
@@ -238,6 +227,26 @@ export class ExtractorService {
         .run(error instanceof ArchiveError ? error.message : 'Extraction impossible', Date.now(), row.id);
     } finally {
       this.#progress.delete(row.id);
+    }
+  }
+
+  /** Extrait dans un dossier caché, effacé dans tous les cas avant d'annoncer le résultat. */
+  async #extract(row: ExtractionRow, signal: AbortSignal): Promise<{ destination: string; bytes: number }> {
+    const archive = this.#absolute(row.source);
+    const parent = path.dirname(archive);
+    const temporary = path.join(parent, `.extraction-${row.id}`);
+    try {
+      await fs.promises.rm(temporary, { recursive: true, force: true });
+      if (!fs.existsSync(archive)) throw new ArchiveError('Archive introuvable');
+      const bytes = await archiveSize(this.#options.sevenZip, archive);
+      await this.#assertRoom(row.user_id, bytes);
+      await extractArchive(this.#options.sevenZip, archive, temporary, {
+        signal,
+        onProgress: (percent) => this.#progress.set(row.id, percent),
+      });
+      const destination = await this.#install(temporary, parent, archiveBaseName(path.basename(archive))!);
+      return { destination, bytes };
+    } finally {
       await fs.promises.rm(temporary, { recursive: true, force: true }).catch(() => undefined);
     }
   }
