@@ -3,6 +3,13 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- *Files* button of a torrent: when the torrent is a single file, only that file is shown,
+  instead of the whole folder it sits in. A link opens the full folder.
+
 ## [1.3.1] - 2026-12-11
 
 ### Fixed

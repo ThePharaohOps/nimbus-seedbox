@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../lib/api.ts';
 import { cn } from '../../lib/cn.ts';
+import { torrentFilesUrl } from '../../lib/file-links.ts';
 import {
   countryFlag,
   formatBytes,
@@ -23,7 +24,6 @@ import { Drawer } from '../ui/modal.tsx';
 import { Tabs } from '../ui/tabs.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { StatusBadge, isStopped, meterTone } from './status.tsx';
-import { folderOf } from './TorrentRow.tsx';
 import { TrackersPanel } from './TrackersPanel.tsx';
 import { useTorrentActions } from './useTorrentActions.ts';
 
@@ -284,6 +284,7 @@ export function TorrentDrawer({
 
   const t = data?.torrent;
   const d = data?.details;
+  const filesUrl = t ? torrentFilesUrl(t) : null;
   const close = () => {
     setTab('overview');
     onClose();
@@ -348,13 +349,13 @@ export function TorrentDrawer({
                     {m.pause}
                   </Button>
                 )}
-                {folderOf(t) !== null && (
+                {filesUrl !== null && (
                   <Button
                     size="sm"
                     icon={<FolderOpen className="size-4" />}
                     onClick={() => {
                       close();
-                      navigate(`/files?path=${encodeURIComponent(folderOf(t)!)}`);
+                      navigate(filesUrl);
                     }}
                   >
                     {m.files}

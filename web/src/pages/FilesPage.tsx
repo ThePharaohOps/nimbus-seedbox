@@ -77,6 +77,8 @@ const messages = defineMessages({
     delete: 'Supprimer…',
     moreActions: 'Plus d’actions',
     items: (n: number) => `${n} élément${n > 1 ? 's' : ''}`,
+    onlyFile: 'Seul le fichier de ce torrent est affiché.',
+    showFolder: 'Voir tout le dossier',
   },
   en: {
     downloads: 'Downloads',
@@ -120,6 +122,8 @@ const messages = defineMessages({
     delete: 'Delete…',
     moreActions: 'More actions',
     items: (n: number) => `${n} item${n === 1 ? '' : 's'}`,
+    onlyFile: 'Only this torrent’s file is shown.',
+    showFolder: 'Show the whole folder',
   },
 });
 
@@ -152,10 +156,15 @@ export function FilesPage() {
   };
 
   const segments = path ? path.split('/') : [];
+  // Arrivée depuis un torrent d'un seul fichier : lui seul est affiché. S'il n'est pas (ou plus)
+  // là, ou dès qu'une recherche est saisie, la page montre le dossier.
+  const fileName = params.get('file');
+  const onlyFile = filter.trim() ? undefined : data?.entries.find((e) => e.type === 'file' && e.name === fileName);
   const entries = useMemo(() => {
+    if (onlyFile) return [onlyFile];
     const q = filter.trim().toLowerCase();
     return (data?.entries ?? []).filter((e) => !q || e.name.toLowerCase().includes(q));
-  }, [data, filter]);
+  }, [data, filter, onlyFile]);
   const totalSize = entries.reduce((sum, e) => sum + e.size, 0);
   const rootLabel = me?.user.role === 'admin' ? t.downloads : t.mySpace;
 
@@ -196,7 +205,8 @@ export function FilesPage() {
               : t.subtitle
         }
         actions={
-          entries.length > 0 && (
+          entries.length > 0 &&
+          !onlyFile && (
             <a href={fileUrl.download(path)} className={buttonClasses('secondary')} download>
               <FolderArchive className="size-4" />
               {path ? t.downloadFolder : t.downloadAll}
@@ -250,6 +260,23 @@ export function FilesPage() {
           />
         </div>
       </div>
+
+      {onlyFile && !error && (
+        <Banner
+          className="mb-4"
+          action={
+            <button
+              type="button"
+              className="text-sm font-medium text-brand-ink hover:underline"
+              onClick={() => navigateTo(path)}
+            >
+              {t.showFolder}
+            </button>
+          }
+        >
+          {t.onlyFile}
+        </Banner>
+      )}
 
       {error ? (
         <Banner tone="critical" title={t.inaccessible}>

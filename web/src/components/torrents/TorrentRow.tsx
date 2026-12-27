@@ -18,6 +18,7 @@ import {
 import { memo } from 'react';
 import { useNavigate } from 'react-router';
 import { cn } from '../../lib/cn.ts';
+import { torrentFilesUrl } from '../../lib/file-links.ts';
 import { formatBytes, formatDuration, formatPercent, formatRatio, formatSpeed } from '../../lib/format.ts';
 import { defineMessages, useMessages } from '../../lib/i18n.tsx';
 import type { Torrent } from '../../lib/types.ts';
@@ -78,9 +79,6 @@ const messages = defineMessages({
   },
 });
 
-/** Dossier à ouvrir dans l'explorateur de fichiers pour ce torrent. */
-export const folderOf = (torrent: Torrent): string | null => torrent.folder;
-
 interface RowProps {
   torrent: Torrent;
   selected: boolean;
@@ -102,7 +100,7 @@ export const TorrentRow = memo(function TorrentRow({
   const m = useMessages(messages);
   const stopped = isStopped(t.status);
   const done = t.progress >= 1;
-  const folder = folderOf(t);
+  const filesUrl = torrentFilesUrl(t);
 
   return (
     <div
@@ -144,10 +142,10 @@ export const TorrentRow = memo(function TorrentRow({
               items={[
                 { label: m.details, icon: <Info />, onSelect: () => onOpen(t.hash) },
                 { label: m.trackers, icon: <RadioTower />, onSelect: () => onOpen(t.hash, 'trackers') },
-                folder !== null && {
+                filesUrl !== null && {
                   label: m.openInFiles,
                   icon: <FolderOpen />,
-                  onSelect: () => navigate(`/files?path=${encodeURIComponent(folder)}`),
+                  onSelect: () => navigate(filesUrl),
                 },
                 done &&
                   actions.toCloud && {
