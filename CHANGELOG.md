@@ -3,12 +3,16 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.3.2] - 2026-12-27
 
 ### Fixed
 
 - *Files* button of a torrent: when the torrent is a single file, only that file is shown,
   instead of the whole folder it sits in. A link opens the full folder.
+
+### Changed
+
+- Dependencies updated, including Fastify 5.12.10 and React Router 8.5.5.
 
 ## [1.3.1] - 2026-12-11
 
@@ -161,6 +165,7 @@ First public release: panel for qBittorrent with dashboard, torrents, trackers, 
 in-browser playback, share links, multi-user isolation and quotas, Argon2id, TOTP 2FA,
 audit log, and the WARP and VPN privacy options.
 
+[1.3.2]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.3.2
 [1.3.1]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.3.1
 [1.3.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.3.0
 [1.2.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.2.0
