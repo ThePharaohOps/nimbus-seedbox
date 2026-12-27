@@ -28,23 +28,23 @@ COPY web/package.json web/
 RUN npm ci --omit=dev --workspace server --no-audit --no-fund && npm cache clean --force
 
 # --- 7-Zip ------------------------------------------------------------------------
-# Binaire officiel (statique), vérifié par son empreinte : le paquet d'Alpine ne lit pas le RAR.
+# Binaire officiel (statique) : le paquet d'Alpine ne lit pas le RAR. Docker télécharge
+# l'archive de l'architecture visée et en vérifie l'empreinte.
+FROM scratch AS sevenzip-amd64
+ADD --checksum=sha256:2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e \
+    https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz /7zip.tar.xz
+
+FROM scratch AS sevenzip-arm64
+ADD --checksum=sha256:edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627 \
+    https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-arm64.tar.xz /7zip.tar.xz
+
+FROM sevenzip-${TARGETARCH} AS sevenzip-archive
+
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS sevenzip
-ARG TARGETARCH
-ARG SEVENZIP_VERSION=26.06
-ARG SEVENZIP_SHA256_AMD64=2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e
-ARG SEVENZIP_SHA256_ARM64=edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627
-RUN set -eu; \
-    case "$TARGETARCH" in \
-      amd64) arch=x64; sum="$SEVENZIP_SHA256_AMD64" ;; \
-      arm64) arch=arm64; sum="$SEVENZIP_SHA256_ARM64" ;; \
-      *) echo "Architecture non prise en charge : $TARGETARCH" >&2; exit 1 ;; \
-    esac; \
-    file="7z$(echo "$SEVENZIP_VERSION" | tr -d .)-linux-$arch.tar.xz"; \
-    mkdir /7zip; cd /tmp; \
-    wget -q "https://github.com/ip7z/7zip/releases/download/$SEVENZIP_VERSION/$file"; \
-    echo "$sum  $file" | sha256sum -c -; \
-    tar -xJf "$file" -C /7zip 7zzs License.txt
+COPY --from=sevenzip-archive /7zip.tar.xz /tmp/
+RUN apk add --no-cache tar xz \
+ && mkdir /7zip \
+ && tar -xJf /tmp/7zip.tar.xz -C /7zip 7zzs License.txt
 
 # --- Image finale -----------------------------------------------------------------
 FROM ${NODE_IMAGE} AS runtime
