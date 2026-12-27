@@ -34,18 +34,34 @@ command with Docker.
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/en/dashboard-dark.png" alt="Dashboard: live transfer rates, activity, storage and privacy status (dark theme)" width="100%">
-  <br><sub>Dashboard: live transfer rates, activity, storage and privacy status (dark theme)</sub>
+  <img src="docs/screenshots/en/dashboard-dark.png" alt="Dashboard: live transfer rates, continue watching, activity, storage and privacy status (dark theme)" width="100%">
+  <br><sub>Dashboard: live transfer rates, continue watching, activity, storage and privacy status (dark theme)</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/en/torrents.png" alt="Torrents: filters, search, per-user ownership and bulk actions"><br><sub>Torrents: filters, search, per-user ownership and bulk actions</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/torrents.png" alt="Torrents: filters, labels, search, per-user ownership and bulk actions"><br><sub>Torrents: filters, labels, search, per-user ownership and bulk actions</sub></td>
     <td width="50%"><img src="docs/screenshots/en/torrent-details.png" alt="Torrent details: stats, files, trackers and peers"><br><sub>Torrent details: stats, files, trackers and peers</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/en/create-torrent.png" alt="Create a .torrent from a file or folder and seed it right away"><br><sub>Create a .torrent from a file or folder and seed it right away</sub></td>
     <td width="50%"><img src="docs/screenshots/en/player.jpg" alt="In-browser playback with subtitles"><br><sub>In-browser playback with subtitles</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/formats.jpg" alt="Any format: HEVC and DTS converted on the fly, audio track choice, resume where you stopped"><br><sub>Any format: HEVC and DTS converted on the fly, audio track choice, resume where you stopped</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/files.png" alt="Files: rename, move, mark as watched, playback progress"><br><sub>Files: rename, move, mark as watched, playback progress</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/move.png" alt="Move a file: its torrent keeps seeding and its share links still work"><br><sub>Move a file: its torrent keeps seeding and its share links still work</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/extraction.png" alt="RAR, ZIP, 7z and TAR extraction, on demand or automatic"><br><sub>RAR, ZIP, 7z and TAR extraction, on demand or automatic</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/cleanup.png" alt="Disk cleanup: what takes up space, and files without a torrent"><br><sub>Disk cleanup: what takes up space, and files without a torrent</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/media-library.png" alt="Jellyfin or Plex library refreshed after each download"><br><sub>Jellyfin or Plex library refreshed after each download</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/en/invitations.png" alt="Invitation links, with a quota and an expiry date"><br><sub>Invitation links, with a quota and an expiry date</sub></td>
+    <td width="50%"><img src="docs/screenshots/en/invite.png" alt="The invited person creates their own account"><br><sub>The invited person creates their own account</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/en/users.png" alt="Multi-user: isolated spaces, quotas and per-user speed limits"><br><sub>Multi-user: isolated spaces, quotas and per-user speed limits</sub></td>

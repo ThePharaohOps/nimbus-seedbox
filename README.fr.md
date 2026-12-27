@@ -35,18 +35,34 @@ Docker.
 ## Captures d’écran
 
 <p align="center">
-  <img src="docs/screenshots/fr/dashboard-dark.png" alt="Tableau de bord : débits en direct, activité, stockage et état de la confidentialité (thème sombre)" width="100%">
-  <br><sub>Tableau de bord : débits en direct, activité, stockage et état de la confidentialité (thème sombre)</sub>
+  <img src="docs/screenshots/fr/dashboard-dark.png" alt="Tableau de bord : débits en direct, continuer à regarder, activité, stockage et état de la confidentialité (thème sombre)" width="100%">
+  <br><sub>Tableau de bord : débits en direct, continuer à regarder, activité, stockage et état de la confidentialité (thème sombre)</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/fr/torrents.png" alt="Torrents : filtres, recherche, propriétaire de chaque torrent et actions groupées"><br><sub>Torrents : filtres, recherche, propriétaire de chaque torrent et actions groupées</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/torrents.png" alt="Torrents : filtres, étiquettes, recherche, propriétaire de chaque torrent et actions groupées"><br><sub>Torrents : filtres, étiquettes, recherche, propriétaire de chaque torrent et actions groupées</sub></td>
     <td width="50%"><img src="docs/screenshots/fr/torrent-details.png" alt="Détails d’un torrent : statistiques, fichiers, trackers et pairs"><br><sub>Détails d’un torrent : statistiques, fichiers, trackers et pairs</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/fr/create-torrent.png" alt="Création d’un .torrent depuis un fichier ou un dossier, partagé tout de suite"><br><sub>Création d’un .torrent depuis un fichier ou un dossier, partagé tout de suite</sub></td>
     <td width="50%"><img src="docs/screenshots/fr/player.jpg" alt="Lecture dans le navigateur avec sous-titres"><br><sub>Lecture dans le navigateur avec sous-titres</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fr/formats.jpg" alt="Tous les formats : HEVC et DTS convertis à la volée, choix de la piste audio, reprise où vous en étiez"><br><sub>Tous les formats : HEVC et DTS convertis à la volée, choix de la piste audio, reprise où vous en étiez</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/files.png" alt="Fichiers : renommer, déplacer, marquer comme vu, progression de lecture"><br><sub>Fichiers : renommer, déplacer, marquer comme vu, progression de lecture</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fr/move.png" alt="Déplacer un fichier : son torrent reste partagé et ses liens de partage fonctionnent toujours"><br><sub>Déplacer un fichier : son torrent reste partagé et ses liens de partage fonctionnent toujours</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/extraction.png" alt="Extraction RAR, ZIP, 7z et TAR, à la demande ou automatique"><br><sub>Extraction RAR, ZIP, 7z et TAR, à la demande ou automatique</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fr/cleanup.png" alt="Nettoyage du disque : ce qui prend de la place, et les fichiers sans torrent"><br><sub>Nettoyage du disque : ce qui prend de la place, et les fichiers sans torrent</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/media-library.png" alt="Bibliothèque Jellyfin ou Plex actualisée après chaque téléchargement"><br><sub>Bibliothèque Jellyfin ou Plex actualisée après chaque téléchargement</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/fr/invitations.png" alt="Liens d’invitation, avec quota et date d’expiration"><br><sub>Liens d’invitation, avec quota et date d’expiration</sub></td>
+    <td width="50%"><img src="docs/screenshots/fr/invite.png" alt="La personne invitée crée elle-même son compte"><br><sub>La personne invitée crée elle-même son compte</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/fr/users.png" alt="Multi-utilisateur : espaces cloisonnés, quotas et débits par utilisateur"><br><sub>Multi-utilisateur : espaces cloisonnés, quotas et débits par utilisateur</sub></td>
