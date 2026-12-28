@@ -3,6 +3,18 @@
 All notable changes to Nimbus. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-29
+
+Maintenance release: updated libraries, no new feature. Nothing to change in your
+configuration when updating from 1.4.0.
+
+### Changed
+
+- Interface fonts updated to version 6 (Inter and JetBrains Mono). The "→" and "∞" symbols are
+  now drawn with the interface font instead of a system font.
+- Dependencies updated, including Vite 8.4.6, React Query 5.108.9 and
+  `@fastify/rate-limit` 11.3.1.
+
 ## [1.4.0] - 2026-12-27
 
 ### Added
@@ -196,6 +208,7 @@ First public release: panel for qBittorrent with dashboard, torrents, trackers, 
 in-browser playback, share links, multi-user isolation and quotas, Argon2id, TOTP 2FA,
 audit log, and the WARP and VPN privacy options.
 
+[1.4.1]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.4.1
 [1.4.0]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.4.0
 [1.3.2]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.3.2
 [1.3.1]: https://github.com/ThePharaohOps/nimbus-seedbox/releases/tag/v1.3.1
